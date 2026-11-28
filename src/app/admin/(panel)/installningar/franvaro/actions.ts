@@ -3,7 +3,10 @@
 import { revalidatePath } from "next/cache";
 import { assertWritable, requireAdmin } from "@/lib/admin-session";
 import { requireModule } from "@/lib/company-modules";
-import { createDefaultAbsenceReasons } from "@/lib/absence";
+import {
+  createDefaultAbsenceReasons,
+  removeUnusedAbsenceReason,
+} from "@/lib/absence";
 import { saved, type SaveState } from "@/lib/save-state";
 
 /**
@@ -142,9 +145,10 @@ export async function renameAbsenceReason(
 /**
  * Avaktiverar eller återaktiverar en orsak.
  *
- * Raderar aldrig. En orsak med registrerad frånvaro hör till poster som ska
+ * Raderar inte. En orsak med registrerad frånvaro hör till poster som ska
  * gå att läsa om ett år, och databasen vägrar dessutom (onDelete: Restrict).
- * Avaktiverad betyder "går inte att välja längre", inget mer.
+ * Avaktiverad betyder "går inte att välja längre", inget mer. En oanvänd
+ * orsak tas bort med deleteAbsenceReason.
  */
 export async function toggleAbsenceReason(formData: FormData) {
   const session = await requireAdmin();
@@ -160,6 +164,24 @@ export async function toggleAbsenceReason(formData: FormData) {
     where: { id },
     data: { active: !active },
   });
+
+  revalidatePath(PATH);
+  revalidatePath("/admin/tidrapport");
+}
+
+/**
+ * Tar bort en orsak som ingen frånvaro ligger på. Se
+ * removeUnusedAbsenceReason, som också fälls av tests/absence-reasons.test.ts.
+ */
+export async function deleteAbsenceReason(formData: FormData) {
+  const session = await requireAdmin();
+  await assertWritable(session);
+  await requireModule(session, "PAYROLL");
+
+  const id = String(formData.get("id") ?? "");
+  if (!id) return;
+
+  await removeUnusedAbsenceReason(session.db, id);
 
   revalidatePath(PATH);
   revalidatePath("/admin/tidrapport");
