@@ -867,10 +867,13 @@ shop_prices       — död, ersatt av shop_products.price_ore (se § 3.4)
    ingenting kunden ser ändras. Alla övriga orsaker är etiketter, och
    `payroll.ts` summerar dem per namn utan att veta vad de heter.
 
-   En orsak RADERAS aldrig, den avaktiveras. En post från i mars ska gå att
-   läsa i oktober, och databasen vägrar dessutom (`onDelete: Restrict`). Samma
-   princip som att ordrar och moment med registrerad tid stängs i stället för
-   att raderas, se regel 1.
+   En orsak med registrerad frånvaro RADERAS aldrig, den avaktiveras. En post
+   från i mars ska gå att läsa i oktober, och databasen vägrar dessutom
+   (`onDelete: Restrict`). Samma princip som att ordrar och moment med
+   registrerad tid stängs i stället för att raderas, se regel 1. **En oanvänd
+   orsak går att ta bort** (ändrat 2026-11-28, kundens begäran): de vanliga
+   orsakerna läggs upp vid registreringen, och alla kunder vill inte ha dem.
+   Samma avvägning som för improduktiva moment.
 
    Nya arbetsytor får de vanliga åtta vid registreringen, inte vid första
    sidvisningen. En läsning som skriver skulle falla i supportläget, som

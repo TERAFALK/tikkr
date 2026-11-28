@@ -142,9 +142,10 @@ export async function renameAbsenceReason(
 /**
  * Avaktiverar eller återaktiverar en orsak.
  *
- * Raderar aldrig. En orsak med registrerad frånvaro hör till poster som ska
+ * Raderar inte. En orsak med registrerad frånvaro hör till poster som ska
  * gå att läsa om ett år, och databasen vägrar dessutom (onDelete: Restrict).
- * Avaktiverad betyder "går inte att välja längre", inget mer.
+ * Avaktiverad betyder "går inte att välja längre", inget mer. En oanvänd
+ * orsak tas bort med deleteAbsenceReason.
  */
 export async function toggleAbsenceReason(formData: FormData) {
   const session = await requireAdmin();
@@ -159,6 +160,36 @@ export async function toggleAbsenceReason(formData: FormData) {
   await db.absenceReason.updateMany({
     where: { id },
     data: { active: !active },
+  });
+
+  revalidatePath(PATH);
+  revalidatePath("/admin/tidrapport");
+}
+
+/**
+ * Tar bort en orsak som ingen frånvaro ligger på (tillagt 2026-11-28,
+ * kundens begäran).
+ *
+ * De vanliga orsakerna läggs upp vid registreringen, och alla kunder vill inte
+ * ha dem. En oanvänd orsak bär ingenting och ska gå att ta bort, samma
+ * avvägning som för improduktiva moment. En orsak med registrerad frånvaro
+ * avaktiveras som förut: posterna ska gå att läsa om ett år, och databasen
+ * vägrar dessutom (onDelete: Restrict).
+ *
+ * Räknar först och tar bort i samma fråga som villkoret, så att en frånvaro
+ * som registreras under tiden inte hinner bli en post utan orsak.
+ */
+export async function deleteAbsenceReason(formData: FormData) {
+  const session = await requireAdmin();
+  await assertWritable(session);
+  await requireModule(session, "PAYROLL");
+  const { db } = session;
+
+  const id = String(formData.get("id") ?? "");
+  if (!id) return;
+
+  await db.absenceReason.deleteMany({
+    where: { id, absences: { none: {} } },
   });
 
   revalidatePath(PATH);
