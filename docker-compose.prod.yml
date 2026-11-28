@@ -35,10 +35,12 @@ services:
       options:
         max-size: "10m"
         max-file: "3"
+    # Ingen UDP 443: HTTP/3 är avstängt i Caddyfile, eftersom det fick varje
+    # Spara att hänga i Chrome. En webbläsare som minns Caddys gamla
+    # Alt-Svc-besked får då ett direkt nej och går över till HTTP/2.
     ports:
       - "80:80"
       - "443:443"
-      - "443:443/udp"
     environment:
       ACME_EMAIL: ${ACME_EMAIL:?ACME_EMAIL saknas i .env}
     volumes:
