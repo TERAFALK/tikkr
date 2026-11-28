@@ -46,6 +46,20 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: "v1.1.0",
+    date: "2026-11-28",
+    title: "Frånvaroorsaker och sparande",
+    added: [
+      {
+        text: "En frånvaroorsak som aldrig använts går att ta bort under Inställningar, Frånvaroorsaker. En orsak med registrerad frånvaro avaktiveras som förut.",
+        module: "PAYROLL",
+      },
+    ],
+    fixed: [
+      "Spara står inte längre kvar på Sparar… när ändringen redan är sparad.",
+    ],
+  },
+  {
     version: "v1.0.0",
     date: "2026-11-27",
     title: "Tikkr i drift",
