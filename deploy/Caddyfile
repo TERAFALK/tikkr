@@ -19,6 +19,14 @@
 
 {
 	email {$ACME_EMAIL}
+
+	# BARA HTTP/1.1 OCH HTTP/2 (ändrat 2026-11-28). Med HTTP/3 stod varje
+	# Spara kvar på Sparar… fast det var sparat, och släppte först när något
+	# annat skickades på sidan. Chrome går över till HTTP/3 efter första
+	# sidladdningen, därför fungerade det ibland. NPM i labbet har inte HTTP/3.
+	servers {
+		protocols h1 h2
+	}
 }
 
 # INGEN encode HÄR (ändrat 2026-11-28). Caddy komprimerade med zstd, och då
