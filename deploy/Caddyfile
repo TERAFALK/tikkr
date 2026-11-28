@@ -21,16 +21,19 @@
 	email {$ACME_EMAIL}
 }
 
+# INGEN encode HÄR (ändrat 2026-11-28). Caddy komprimerade med zstd, och då
+# kom slutet av Nexts strömmade svar inte fram förrän något annat hände på
+# sidan: varje Spara stod kvar på Sparar… fast det var sparat, och
+# inloggningen studsade mellan /admin och /admin/bekrafta-adressen. Appen
+# komprimerar själv (Nexts compress), som i labbet bakom NPM.
+
 # Säljsidan. Systemets sidor skickas vidare till portalen av appen själv,
 # se src/middleware.ts.
 www.tikkr.se, tikkr.se {
-	encode zstd gzip
 	reverse_proxy tikkr-app:3000
 }
 
 portal.tikkr.se {
-	encode zstd gzip
-
 	# Caddy skriver själv X-Forwarded-For, -Proto och -Host och litar inte
 	# på värden klienten skickat. Det är vad src/lib/client-ip.ts förutsätter.
 	reverse_proxy tikkr-app:3000
