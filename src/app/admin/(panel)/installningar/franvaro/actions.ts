@@ -3,7 +3,10 @@
 import { revalidatePath } from "next/cache";
 import { assertWritable, requireAdmin } from "@/lib/admin-session";
 import { requireModule } from "@/lib/company-modules";
-import { createDefaultAbsenceReasons } from "@/lib/absence";
+import {
+  createDefaultAbsenceReasons,
+  removeUnusedAbsenceReason,
+} from "@/lib/absence";
 import { saved, type SaveState } from "@/lib/save-state";
 
 /**
@@ -167,30 +170,18 @@ export async function toggleAbsenceReason(formData: FormData) {
 }
 
 /**
- * Tar bort en orsak som ingen frånvaro ligger på (tillagt 2026-11-28,
- * kundens begäran).
- *
- * De vanliga orsakerna läggs upp vid registreringen, och alla kunder vill inte
- * ha dem. En oanvänd orsak bär ingenting och ska gå att ta bort, samma
- * avvägning som för improduktiva moment. En orsak med registrerad frånvaro
- * avaktiveras som förut: posterna ska gå att läsa om ett år, och databasen
- * vägrar dessutom (onDelete: Restrict).
- *
- * Räknar först och tar bort i samma fråga som villkoret, så att en frånvaro
- * som registreras under tiden inte hinner bli en post utan orsak.
+ * Tar bort en orsak som ingen frånvaro ligger på. Se
+ * removeUnusedAbsenceReason, som också fälls av tests/absence-reasons.test.ts.
  */
 export async function deleteAbsenceReason(formData: FormData) {
   const session = await requireAdmin();
   await assertWritable(session);
   await requireModule(session, "PAYROLL");
-  const { db } = session;
 
   const id = String(formData.get("id") ?? "");
   if (!id) return;
 
-  await db.absenceReason.deleteMany({
-    where: { id, absences: { none: {} } },
-  });
+  await removeUnusedAbsenceReason(session.db, id);
 
   revalidatePath(PATH);
   revalidatePath("/admin/tidrapport");

@@ -82,6 +82,30 @@ export async function createDefaultAbsenceReasons(
   return DEFAULT_ABSENCE_REASONS.length;
 }
 
+/**
+ * Tar bort en orsak som ingen frånvaro ligger på (tillagt 2026-11-28,
+ * kundens begäran). Svarar om något togs bort.
+ *
+ * De vanliga orsakerna läggs upp vid registreringen, och alla kunder vill inte
+ * ha dem. En oanvänd orsak bär ingenting, samma avvägning som för improduktiva
+ * moment. En orsak med registrerad frånvaro avaktiveras i stället: posterna
+ * ska gå att läsa om ett år, och databasen vägrar dessutom (onDelete:
+ * Restrict).
+ *
+ * Villkoret står i samma fråga som borttagningen, så att en frånvaro som
+ * registreras under tiden inte möter ett fel från databasen. Frågan går genom
+ * företagsfiltret: id:t kommer från ett formulär.
+ */
+export async function removeUnusedAbsenceReason(
+  db: CompanyDb,
+  reasonId: string
+): Promise<boolean> {
+  const { count } = await db.absenceReason.deleteMany({
+    where: { id: reasonId, absences: { none: {} } },
+  });
+  return count > 0;
+}
+
 export interface MarkAbsenceInput {
   employeeId: string;
   /** Dagen, vid dygnets början i företagets tidszon. */
