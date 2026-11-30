@@ -692,6 +692,7 @@ export const GUIDES = [
     ],
     notes: [
       "Orsakerna läggs upp under Inställningar, Frånvaroorsaker. En orsak som drar på flexsaldot, som Flexledig, minskar saldot.",
+      "En orsak som aldrig använts går att ta bort. Annars avaktiveras den.",
       "Frånvaro registreras aldrig på stämplingsskärmen.",
     ],
     related: ["tidrapport"],

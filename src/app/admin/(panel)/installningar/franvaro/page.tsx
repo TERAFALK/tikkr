@@ -20,6 +20,7 @@ import {
 import {
   addAbsenceReason,
   addDefaultAbsenceReasons,
+  deleteAbsenceReason,
   moveAbsenceReason,
   renameAbsenceReason,
   toggleAbsenceReason,
@@ -234,6 +235,21 @@ export default async function AbsenceReasonsPage() {
                         {reason.active ? "Avaktivera" : "Aktivera"}
                       </ConfirmButton>
                     </form>
+
+                    {/* Bara en orsak utan registrerad frånvaro. Se
+                        deleteAbsenceReason. */}
+                    {reason._count.absences === 0 && (
+                      <form action={deleteAbsenceReason}>
+                        <input type="hidden" name="id" value={reason.id} />
+                        <ConfirmButton
+                          type="submit"
+                          tone="danger"
+                          question={`Ta bort ${reason.name}? Kan inte ångras.`}
+                        >
+                          Ta bort
+                        </ConfirmButton>
+                      </form>
+                    )}
                   </div>
                 </Td>
               </Tr>
