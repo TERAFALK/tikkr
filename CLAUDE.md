@@ -306,6 +306,14 @@ Sidan hämtas om varje minut medan fliken syns. Frånvarande idag valdes bort:
 frånvaro är känslig och hör till löneunderlaget (§ 4 punkt 9). Säljsidans
 bild av översikten (`AdminMockup`) ändras i samma PR som översikten.
 
+**Larmet för en tyst skärm går att stänga av per skärm** (beslutat 2026-11-30,
+produktägarens önskan). Vissa kunder kör stämplingen på en egen dator som
+stängs av ibland, och en sådan skärm stod i listan över tysta skärmar varje
+dag utan att något var fel. Vi stänger av larmet i plattformspanelen, på
+kundens sida under Stämplingsskärmar (`kiosk_devices.contact_alert`). Skärmen
+försvinner då ur plattformens bevakning och ur Att göra på kundens översikt.
+Stämplingen rörs inte.
+
 **Stämplingsskärmar vi säljer fjärrstyrs från panelen, aldrig från skärmen**
 (beslutat 2026-10-19). En skärm som kör i Fully Kiosk rapporterar sin
 version, sitt nät och sitt serienummer, och får då knappen Fjärrstyrning

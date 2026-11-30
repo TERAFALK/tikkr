@@ -18,6 +18,9 @@ const {
   QUIET_CUSTOMER_DAYS,
   SILENT_DEVICE_HOURS,
 } = await import("@/lib/platform-health");
+const { PlatformActionError, setDeviceContactAlert } = await import(
+  "@/lib/platform-admin"
+);
 
 /**
  * Bevakningslistorna.
@@ -107,6 +110,67 @@ describe("skärmar som slutat höra av sig", () => {
 
     const list = await silentDevices();
     expect(list.map((row) => row.id)).not.toContain(device.id);
+  });
+
+  it("en skärm med avstängt larm kommer inte med", async () => {
+    // En kunds egen dator som stängs av på kvällen. Den är tyst utan att
+    // något är fel.
+    const device = await addDevice({ lastSeenAt: ago(5 * DAY) });
+    await unsafeGlobalPrisma.kioskDevice.update({
+      where: { id: device.id },
+      data: { contactAlert: false },
+    });
+
+    const list = await silentDevices();
+    expect(list.map((row) => row.id)).not.toContain(device.id);
+  });
+});
+
+describe("larmet för en tyst skärm", () => {
+  it("stängs av och slås på, och loggas", async () => {
+    const device = await addDevice({ lastSeenAt: ago(5 * DAY) });
+
+    await setDeviceContactAlert({
+      actorEmail: "drift@tikkr.se",
+      companyId,
+      deviceId: device.id,
+      contactAlert: false,
+    });
+    expect((await silentDevices()).map((row) => row.id)).not.toContain(device.id);
+
+    await setDeviceContactAlert({
+      actorEmail: "drift@tikkr.se",
+      companyId,
+      deviceId: device.id,
+      contactAlert: true,
+    });
+    expect((await silentDevices()).map((row) => row.id)).toContain(device.id);
+
+    const log = await unsafeGlobalPrisma.platformAuditLog.findMany({
+      where: { targetCompanyId: companyId },
+    });
+    expect(log).toHaveLength(2);
+  });
+
+  it("en annan kunds skärm går inte att ändra", async () => {
+    const device = await addDevice({ lastSeenAt: ago(5 * DAY) });
+    const other = await unsafeGlobalPrisma.company.create({
+      data: { name: `Bevakningstest annan ${unique}` },
+    });
+
+    await expect(
+      setDeviceContactAlert({
+        actorEmail: "drift@tikkr.se",
+        companyId: other.id,
+        deviceId: device.id,
+        contactAlert: false,
+      })
+    ).rejects.toThrow(PlatformActionError);
+
+    const after = await unsafeGlobalPrisma.kioskDevice.findUniqueOrThrow({
+      where: { id: device.id },
+    });
+    expect(after.contactAlert).toBe(true);
   });
 });
 

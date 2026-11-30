@@ -345,7 +345,13 @@ export async function getCompanyDetail(companyId: string) {
       unsafeGlobalPrisma.kioskDevice.findMany({
         where: { companyId },
         orderBy: { name: "asc" },
-        select: { id: true, name: true, tokenHash: true, lastSeenAt: true },
+        select: {
+          id: true,
+          name: true,
+          tokenHash: true,
+          lastSeenAt: true,
+          contactAlert: true,
+        },
       }),
       unsafeGlobalPrisma.platformNote.findUnique({
         where: { targetCompanyId: companyId },
@@ -684,6 +690,44 @@ export async function resetAdminTwoStep(params: {
       before: { twoStep: user.totpEnabledAt ? "Uppsatt" : "Inte uppsatt" },
       after: { twoStep: "Nollställd" },
     },
+  });
+}
+
+/**
+ * Slår på eller av larmet för en skärm som slutat höra av sig.
+ *
+ * För skärmar på en kunds egen dator, som stängs av ibland och då är tysta
+ * utan att något är fel. Rör inte stämplingen och inte kundens data, bara
+ * vilka listor skärmen står i. Skrivs i plattformens logg.
+ */
+export async function setDeviceContactAlert(params: {
+  actorEmail: string;
+  companyId: string;
+  deviceId: string;
+  contactAlert: boolean;
+}) {
+  const device = await unsafeGlobalPrisma.kioskDevice.findFirst({
+    where: { id: params.deviceId, companyId: params.companyId },
+    select: { id: true, name: true, contactAlert: true },
+  });
+
+  if (!device) {
+    throw new PlatformActionError("Skärmen finns inte hos det här företaget.");
+  }
+  if (device.contactAlert === params.contactAlert) return;
+
+  await unsafeGlobalPrisma.kioskDevice.update({
+    where: { id: device.id },
+    data: { contactAlert: params.contactAlert },
+  });
+
+  await record({
+    actorEmail: params.actorEmail,
+    action: params.contactAlert
+      ? "Slog på larm för tyst skärm"
+      : "Stängde av larm för tyst skärm",
+    targetCompanyId: params.companyId,
+    detail: device.name,
   });
 }
 
