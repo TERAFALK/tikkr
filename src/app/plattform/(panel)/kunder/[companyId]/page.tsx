@@ -42,7 +42,12 @@ import {
   Section,
   SubscriptionBadge,
 } from "@/components/platform/Pieces";
-import { resetTwoStep, startSupport, updateNote } from "./actions";
+import {
+  changeDeviceContactAlert,
+  resetTwoStep,
+  startSupport,
+  updateNote,
+} from "./actions";
 import ConfirmButton from "@/components/admin/ConfirmButton";
 import { unsafeGlobalPrisma } from "@/lib/db";
 import { getModulePricing, getScreenPricing } from "@/lib/stripe";
@@ -485,6 +490,7 @@ export default async function CompanyPage({
                       <Th>Namn</Th>
                       <Th>Status</Th>
                       <Th>Senast aktiv</Th>
+                      <Th>Larm vid tystnad</Th>
                     </tr>
                   </thead>
                   <tbody>
@@ -502,6 +508,28 @@ export default async function CompanyPage({
                           {device.lastSeenAt
                             ? formatDateTime(device.lastSeenAt)
                             : "Aldrig kopplad"}
+                        </Td>
+                        <Td>
+                          <form
+                            action={changeDeviceContactAlert}
+                            className="flex items-center gap-2"
+                          >
+                            <input type="hidden" name="companyId" value={company.id} />
+                            <input type="hidden" name="deviceId" value={device.id} />
+                            <input
+                              type="hidden"
+                              name="contactAlert"
+                              value={device.contactAlert ? "" : "on"}
+                            />
+                            {device.contactAlert ? (
+                              <Badge tone="active">På</Badge>
+                            ) : (
+                              <Badge tone="muted">Av</Badge>
+                            )}
+                            <Button type="submit" tone="secondary">
+                              {device.contactAlert ? "Stäng av" : "Slå på"}
+                            </Button>
+                          </form>
                         </Td>
                       </Tr>
                     ))}
