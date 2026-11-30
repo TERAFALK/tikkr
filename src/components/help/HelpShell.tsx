@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import Motif from "@/components/marketing/Motif";
 import { SiteFooter, SiteHeader } from "@/components/marketing/SiteChrome";
-import { CONTACT, hasPhone } from "@/lib/contact";
+import { CONTACT, hasPhone, STATUS_PAGE_URL } from "@/lib/contact";
 
 /**
  * SKAL FÖR HJÄLPCENTRET.
@@ -114,7 +114,16 @@ function ContactCard() {
       </dl>
 
       <p className="mt-5 text-[13px] text-neutral-500">
-        Driftstörningar visas överst på den här sidan och i panelen.
+        Driftstörningar visas överst på den här sidan, i panelen och under{" "}
+        <a
+          href={STATUS_PAGE_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="font-medium text-link hover:underline"
+        >
+          Driftstatus
+        </a>
+        .
       </p>
     </section>
   );
