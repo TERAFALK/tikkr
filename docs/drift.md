@@ -128,8 +128,9 @@ Integritetspolicyn ska ange samma siffra.
 ### Larm när jobben tystnar
 
 Skapa två heartbeats hos Better Stack (Uptime → Heartbeats): en för backupen
-(intervall 8 timmar, respit en timme) och en för den automatiska
-utstämplingen (intervall 15 minuter). Healthchecks.io fungerar likadant.
+(intervall 12 timmar, respit en timme, eftersom det längsta uppehållet är
+16:30–03:00) och en för den automatiska utstämplingen (intervall 15 minuter,
+respit 10 minuter). Healthchecks.io fungerar likadant.
 Skripten lägger `/fail` på adressen när något gått fel, vilket båda tjänsterna
 förstår. Koppla larm till din telefon. Skriv in adresserna:
 
