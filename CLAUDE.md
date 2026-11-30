@@ -2820,7 +2820,7 @@ varje skärm kopplas om med en ny kod.
 | GitHub-repo | ⚠ `TERAFALK/tikkr` (hette `Tikkr` till 2026-11-27) finns men är **publikt**. Ska bli privat; gratisplanen kan då inte skydda `prod` |
 | Produktionsserver | ⏸ Glesys-VPS, senare. 2 vCPU, 4 GB RAM, 50 GB, Ubuntu 26.04 LTS, projektet i `/opt/tikkr` (beslutat 2026-11-27) |
 | Offsite-backup (rclone-mål) | ⏸ Glesys Object Storage, köps till. `BACKUP_REMOTE` sätts före lansering |
-| Uptime-övervakning | ⏸ Better Stack, sätts upp mot produktionens adress |
+| Uptime-övervakning | ✅ Better Stack sedan 2026-11-30: portalen, säljsidan, backupen och den automatiska utstämplingen |
 
 ### Databasen ändras bara med migrationer (beslutat 2026-10-10)
 
