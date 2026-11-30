@@ -41,6 +41,16 @@ export const CONTACT = {
   email: "support@tikkr.se",
 } as const;
 
+/**
+ * Statussidan hos Better Stack, med vår egen adress.
+ *
+ * Bara en länk, aldrig Better Stacks inbäddade ruta (beslutat 2026-11-30,
+ * produktägarens val). Rutan är en ram som laddas från Better Stack hos varje
+ * besökare, och säljsidan lämnar inga spår hos andra, se typsnittet i
+ * CLAUDE.md § 7.2. En länk laddar ingenting förrän någon trycker.
+ */
+export const STATUS_PAGE_URL = "https://status.tikkr.se";
+
 /** True när det finns ett nummer att visa. Båda fälten krävs. */
 export function hasPhone(): boolean {
   return CONTACT.phone.length > 0 && CONTACT.phoneHref.length > 0;

@@ -5,7 +5,7 @@ import { activeNotices } from "@/lib/notices";
 import ContactLine from "./ContactLine";
 import SiteNav from "./SiteNav";
 import ScrollProgress from "./ScrollProgress";
-import { CONTACT } from "@/lib/contact";
+import { CONTACT, STATUS_PAGE_URL } from "@/lib/contact";
 import { LEGAL, NAV } from "./links";
 
 /*
@@ -165,6 +165,7 @@ export function SiteFooter() {
         { href: "/registrera", label: "Skapa arbetsyta" },
         { href: "/admin/login", label: "Logga in" },
         { href: "/support", label: "Hjälpcenter" },
+        { href: STATUS_PAGE_URL, label: "Driftstatus" },
       ],
     },
     { title: "Villkor", links: LEGAL },
@@ -209,7 +210,16 @@ export function SiteFooter() {
                   <li key={item.href}>
                     {/* Ankarlänkar till startsidan är vanliga a-taggar. Next
                         hanterar dem, men Link vill helst peka på en sida. */}
-                    {item.href.startsWith("/#") ? (
+                    {item.href.startsWith("https://") ? (
+                      <a
+                        href={item.href}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-neutral-400 transition-colors hover:text-white"
+                      >
+                        {item.label}
+                      </a>
+                    ) : item.href.startsWith("/#") ? (
                       <a
                         href={item.href}
                         className="text-neutral-400 transition-colors hover:text-white"
