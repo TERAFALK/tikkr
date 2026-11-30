@@ -2234,7 +2234,19 @@ Måste finnas stöd för:
   (Glesys Object Storage). Kritiskt: det är kundernas tidsdata.
 - **Säkerhetsuppdateringar** — OS och Docker-images uppdateras regelbundet
   (`unattended-upgrades`).
-- **Uptime-övervakning** — enkel gratis monitor (t.ex. UptimeRobot) pingar tjänsten.
+- **Uptime-övervakning** — Better Stack pingar `/api/health`, och backupen
+  och den automatiska utstämplingen pingar varsin heartbeat där.
+
+**Loggarna skickas till Better Stack av appen själv** (beslutat 2026-11-30,
+produktägarens val). `src/instrumentation.ts` kopplar `log-shipping.ts` till
+`console` när `BETTER_STACK_SOURCE_TOKEN` och `BETTER_STACK_INGEST_HOST` är
+satta. En insamlare i en egen container valdes bort: den hade varit den tredje
+och behövt åtkomst till Docker. Priset är att det som händer innan appen
+startat inte kommer med, och en app som inte startar fångas av upptidskollen.
+Bara appens rader skickas, aldrig Caddys åtkomstloggar med IP-adresser, och
+e-postadresser ersätts innan något lämnar servern. Better Stack är ett
+underbiträde, med regionen EU, och kunderna informeras enligt
+biträdesavtalet.
 
 Kostnadsbild: VPS ca 150–350 kr/mån hos svensk leverantör, Postgres 0 kr,
 Caddy 0 kr, Stripe 0 kr fast (bara procent per transaktion), domän ca
@@ -2813,7 +2825,7 @@ varje skärm kopplas om med en ny kod.
 | GitHub-repo | ⚠ `TERAFALK/tikkr` (hette `Tikkr` till 2026-11-27) finns men är **publikt**. Ska bli privat; gratisplanen kan då inte skydda `prod` |
 | Produktionsserver | ⏸ Glesys-VPS, senare. 2 vCPU, 4 GB RAM, 50 GB, Ubuntu 26.04 LTS, projektet i `/opt/tikkr` (beslutat 2026-11-27) |
 | Offsite-backup (rclone-mål) | ⏸ Glesys Object Storage, köps till. `BACKUP_REMOTE` sätts före lansering |
-| Uptime-övervakning | ⏸ sätts upp mot produktionens adress |
+| Uptime-övervakning | ⏸ Better Stack, sätts upp mot produktionens adress |
 
 ### Databasen ändras bara med migrationer (beslutat 2026-10-10)
 

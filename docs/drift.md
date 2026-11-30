@@ -127,17 +127,18 @@ Integritetspolicyn ska ange samma siffra.
 
 ### Larm när jobben tystnar
 
-Skapa två gratiskontroller hos Healthchecks.io: en för backupen (typen
-*Cron*, med samma schema som crontab-raden nedan) och en för den automatiska
-utstämplingen (var 15:e minut).
-Koppla larm till din telefon. Skriv in adresserna:
+Skapa två heartbeats hos Better Stack (Uptime → Heartbeats): en för backupen
+(intervall 8 timmar, respit en timme) och en för den automatiska
+utstämplingen (intervall 15 minuter). Healthchecks.io fungerar likadant.
+Skripten lägger `/fail` på adressen när något gått fel, vilket båda tjänsterna
+förstår. Koppla larm till din telefon. Skriv in adresserna:
 
 ```bash
-echo 'BACKUP_PING_URL=https://hc-ping.com/<din-kod>' >> .env
+echo 'BACKUP_PING_URL=https://uptime.betterstack.com/api/v1/heartbeat/<din-kod>' >> .env
 ```
 
 ```bash
-echo 'CRON_PING_URL=https://hc-ping.com/<din-andra-kod>' >> .env
+echo 'CRON_PING_URL=https://uptime.betterstack.com/api/v1/heartbeat/<din-andra-kod>' >> .env
 ```
 
 Skripten pingar när allt gått bra och skickar `/fail` när något gått fel.
@@ -227,16 +228,38 @@ sed -i 's/^APP_BIND=.*/APP_BIND=127.0.0.1/' .env && docker compose up -d
 **Varför det spelar roll:** annars är det kunden som upptäcker att systemet
 ligger nere, mitt i ett arbetspass.
 
-Kräver publik adress (punkt 4). Skapa ett gratiskonto hos UptimeRobot eller
-liknande och lägg upp en monitor mot:
+Kräver publik adress (punkt 4). Vi använder Better Stack, där gratisnivån
+räcker. Lägg upp en monitor mot:
 
 ```
 https://DIN-ADRESS/api/health
 ```
 
-Kontrollera var femte minut. Adressen svarar `200` bara när både appen och
+Kontrollera var tredje minut. Adressen svarar `200` bara när både appen och
 databasen fungerar — en app som lever men inte når databasen är lika trasig ur
 kundens synvinkel, och ska larma.
+
+### Loggarna
+
+Appen kan skicka sina loggrader till Better Stack, utöver att skriva dem i
+`docker compose logs`. Skapa en källa under Telemetry → Sources, av typen
+HTTP, med regionen **EU**. Regionen går inte att byta efteråt, och
+biträdesavtalet kräver EU/EES. Skriv in nyckeln och adressen som står på
+källan:
+
+```bash
+echo 'BETTER_STACK_SOURCE_TOKEN=<nyckeln>' >> .env
+```
+
+```bash
+echo 'BETTER_STACK_INGEST_HOST=<adressen, utan https://>' >> .env
+```
+
+Starta om appen med `docker compose up -d`. E-postadresser ersätts med
+`[e-post]` innan raderna skickas. Gratisnivån sparar loggarna i tre dygn.
+
+Better Stack är ett underbiträde. Kunderna informeras innan loggarna slås på
+i produktionen, se biträdesavtalet.
 
 ---
 
