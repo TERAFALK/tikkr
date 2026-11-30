@@ -30,6 +30,7 @@ import {
   minutesBetween,
 } from "@/lib/format";
 import { getOnboardingState } from "@/lib/onboarding";
+import { STATUS_PAGE_URL } from "@/lib/contact";
 import { companyTimeZone } from "@/lib/company";
 import { hasModule } from "@/lib/company-modules";
 import { dayNumberIn, startOfWeekIn } from "@/lib/time-zone";
@@ -360,6 +361,19 @@ export default async function OverviewPage() {
           </div>
         )}
       </div>
+
+      {/* Sist och tyst. Den som undrar om felet är Tikkrs ska hitta svaret
+          utan att det tar plats från arbetsytans egna tal. */}
+      <p className="mt-6 text-right text-[13px]">
+        <a
+          href={STATUS_PAGE_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="font-medium text-link hover:underline"
+        >
+          Driftstatus
+        </a>
+      </p>
     </>
   );
 }
