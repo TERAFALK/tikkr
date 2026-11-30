@@ -119,7 +119,11 @@ export default async function OverviewPage() {
     // kortare gräns hade larmat varje morgon för skärmar som stått avstängda
     // över natten.
     db.kioskDevice.findMany({
-      where: { tokenHash: { not: null }, lastSeenAt: { lt: silentBefore } },
+      where: {
+        tokenHash: { not: null },
+        lastSeenAt: { lt: silentBefore },
+        contactAlert: true,
+      },
       orderBy: { lastSeenAt: "asc" },
       select: { id: true, name: true, lastSeenAt: true },
     }),

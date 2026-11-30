@@ -1452,6 +1452,14 @@ model KioskDevice {
 
   lastSeenAt DateTime? @map("last_seen_at")
 
+  /// OM SKÄRMEN LARMAR NÄR DEN TYSTNAR. Sant som förval. Sätts av oss i
+  /// plattformspanelen, för skärmar på en kunds egen dator som stängs av
+  /// ibland: en sådan skärm är tyst varje natt utan att något är fel, och
+  /// stod den kvar i listan över tysta skärmar lärde den ögat att hoppa över
+  /// listan. Gäller både plattformens bevakning och Att göra på kundens
+  /// översikt. Rör inte stämplingen.
+  contactAlert Boolean @default(true) @map("contact_alert")
+
   /// SKILJER EN TIKKR-SKÄRM FRÅN EN VANLIG DATOR.
   ///
   /// Fylls i av skärmen själv när den kör i en kioskapp som går att fjärrstyra
