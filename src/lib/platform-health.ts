@@ -43,7 +43,8 @@ export interface SilentDevice {
  * ofta stått oanvänd lika länge, vilket är en förlorad faktura för dem.
  *
  * Skärmar som aldrig kopplats tas inte med. De är inte trasiga, bara oanvända,
- * och de skulle ligga kvar i listan för alltid.
+ * och de skulle ligga kvar i listan för alltid. Inte heller skärmar där vi
+ * stängt av larmet, som en kunds dator som stängs av på kvällen.
  */
 export async function silentDevices(): Promise<SilentDevice[]> {
   const cutoff = new Date(Date.now() - SILENT_DEVICE_HOURS * 60 * 60 * 1000);
@@ -54,6 +55,7 @@ export async function silentDevices(): Promise<SilentDevice[]> {
       // sig och ska inte ligga i listan över tysta.
       tokenHash: { not: null },
       lastSeenAt: { not: null, lt: cutoff },
+      contactAlert: true,
     },
     orderBy: { lastSeenAt: "asc" },
     take: 25,

@@ -16,6 +16,7 @@ import {
   resetAdminTwoStep,
   saveNote,
   setAgreedPriceManually,
+  setDeviceContactAlert,
   setLicensesManually,
   setModule,
   setSubscriptionStatus,
@@ -209,6 +210,33 @@ export async function resetTwoStep(formData: FormData) {
   }
 
   revalidatePath(`/plattform/kunder/${companyId}`);
+}
+
+/**
+ * Slår på eller av larmet för en tyst skärm. Se setDeviceContactAlert.
+ */
+export async function changeDeviceContactAlert(formData: FormData) {
+  const { email } = await requirePlatformAdmin();
+
+  const companyId = String(formData.get("companyId") ?? "");
+  const deviceId = String(formData.get("deviceId") ?? "");
+  const contactAlert = formData.get("contactAlert") === "on";
+  if (!companyId || !deviceId) return;
+
+  try {
+    await setDeviceContactAlert({
+      actorEmail: email,
+      companyId,
+      deviceId,
+      contactAlert,
+    });
+  } catch (error) {
+    if (error instanceof PlatformActionError) return;
+    throw error;
+  }
+
+  revalidatePath(`/plattform/kunder/${companyId}`);
+  revalidatePath("/plattform");
 }
 
 export interface DeleteCompanyState {
