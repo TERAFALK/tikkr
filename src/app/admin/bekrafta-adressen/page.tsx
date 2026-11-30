@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { requireAdminEvenIfLocked } from "@/lib/admin-session";
 import { unsafeGlobalPrisma } from "@/lib/db";
@@ -71,7 +70,9 @@ export default async function ConfirmAddressPage({
       subtitle={me.email}
       footer={
         <>
-          Bekräftat redan? <Link href="/admin">Öppna panelen</Link>
+          Bekräftat redan?{" "}
+          {/* Vanlig länk, se bekrafta/[token]/page.tsx. */}
+          <a href="/admin">Öppna panelen</a>
         </>
       }
       note="Länken gäller i sju dagar och kan bara användas en gång."

@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { inspectEmailLink } from "@/lib/email-verification";
 import AuthShell from "@/components/ui/AuthShell";
 import { confirmEmailLink } from "./actions";
@@ -17,10 +16,14 @@ import ConfirmButton from "./ConfirmButton";
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Bekräfta e-postadressen · Tikkr" };
 
+// En vanlig länk och inte <Link> (ändrat 2026-11-28). Next hämtade /admin i
+// förväg medan adressen ännu var obekräftad, och sparade svaret "skicka till
+// bekrafta-adressen" i upp till fem minuter. Efter bekräftelsen studsade sidan
+// mellan /admin och /admin/bekrafta-adressen på det sparade svaret.
 const TO_PANEL = (
-  <Link href="/admin" className="font-medium text-link hover:underline">
+  <a href="/admin" className="font-medium text-link hover:underline">
     Till panelen
-  </Link>
+  </a>
 );
 
 export default async function ConfirmEmailPage({
