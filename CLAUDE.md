@@ -2234,7 +2234,14 @@ Måste finnas stöd för:
   (Glesys Object Storage). Kritiskt: det är kundernas tidsdata.
 - **Säkerhetsuppdateringar** — OS och Docker-images uppdateras regelbundet
   (`unattended-upgrades`).
-- **Uptime-övervakning** — enkel gratis monitor (t.ex. UptimeRobot) pingar tjänsten.
+- **Uptime-övervakning** — Better Stack pingar `/api/health`, och backupen
+  och den automatiska utstämplingen pingar varsin heartbeat där.
+
+**Loggarna skickas inte till Better Stack** (beslutat 2026-11-30,
+produktägarens val). Loggar är personuppgifter, och PUB-avtalet lovar
+behandling inom EU/EES. Better Stacks EU-region kostar på vår plan, och
+loggarna läses på servern med `docker compose logs`. Upptidskollen och
+heartbeats bär inga personuppgifter och berörs inte.
 
 Kostnadsbild: VPS ca 150–350 kr/mån hos svensk leverantör, Postgres 0 kr,
 Caddy 0 kr, Stripe 0 kr fast (bara procent per transaktion), domän ca
@@ -2813,7 +2820,7 @@ varje skärm kopplas om med en ny kod.
 | GitHub-repo | ⚠ `TERAFALK/tikkr` (hette `Tikkr` till 2026-11-27) finns men är **publikt**. Ska bli privat; gratisplanen kan då inte skydda `prod` |
 | Produktionsserver | ⏸ Glesys-VPS, senare. 2 vCPU, 4 GB RAM, 50 GB, Ubuntu 26.04 LTS, projektet i `/opt/tikkr` (beslutat 2026-11-27) |
 | Offsite-backup (rclone-mål) | ⏸ Glesys Object Storage, köps till. `BACKUP_REMOTE` sätts före lansering |
-| Uptime-övervakning | ⏸ sätts upp mot produktionens adress |
+| Uptime-övervakning | ✅ Better Stack sedan 2026-11-30: portalen, säljsidan, backupen och den automatiska utstämplingen |
 
 ### Databasen ändras bara med migrationer (beslutat 2026-10-10)
 
