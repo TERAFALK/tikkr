@@ -13,7 +13,7 @@ import {
   type EmailCodeOutcome,
 } from "@/lib/admin-mfa";
 import { TRUSTED_DEVICE_DAYS } from "@/lib/trusted-device";
-import { CONTACT } from "@/lib/contact";
+import { CONTACT, STATUS_PAGE_URL } from "@/lib/contact";
 import { cancelLogin, confirmCode, sendEmailCode } from "./actions";
 
 // Ligger utanför admin-mappens layout, eftersom den layouten kräver inloggning.
@@ -228,6 +228,15 @@ export default async function LoginPage({
           <Link href="/admin/glomt-losenord" className={linkClass}>
             Glömt lösenordet?
           </Link>
+          {" · "}
+          <a
+            href={STATUS_PAGE_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={linkClass}
+          >
+            Driftstatus
+          </a>
           <br />
           Stämplingsskärmar loggar inte in här. De kopplas med en kod från
           adminpanelen.
