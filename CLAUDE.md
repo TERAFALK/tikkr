@@ -411,6 +411,7 @@ via `company_id`-filtrering i koden.
 | Styling | Tailwind CSS | Snabbt, snyggt, konsekvent |
 | Databas | Vanlig Postgres-container (bara databasen) | Enklast möjliga — ingen plattform ovanpå att sköta |
 | Databaskoppling | Prisma (ORM) | Enkelt och säkert sätt att prata med databasen |
+| Validering av API | zod (tillagt 2026-11-19, produktägarens val) | Kontrollerar det gatewayen skickar, och samma scheman ger OpenAPI-specen, utan fler bibliotek |
 | Reverse proxy / HTTPS | **Labb:** Nginx Proxy Manager (fanns redan). **Produktion:** Caddy. | NPM äger redan port 80/443 i labbet — rör det inte. I produktion väljs Caddy för att konfigurationen då ligger som textfil i git och servern kan återskapas identiskt, vilket NPM:s webbgränssnitt inte tillåter. |
 | Server | Egen VPS hos **Glesys** (Falkenberg/Stockholm) | Enda löpande kostnaden. Svensk drift krävs — integritetspolicyn och biträdesavtalet anger servrar i Sverige |
 | Betalning | Stripe (Billing/Subscriptions) | Ingen fast avgift, styr åtkomst automatiskt, självbetjäning |
@@ -560,6 +561,27 @@ shop_products     — id, key, slug, kind, name, summary, description,
 shop_product_images — id, product_id, data?, mime_type?, static_path?, alt,
                     illustration, sort_order
 shop_prices       — död, ersatt av shop_products.price_ore (se § 3.4)
+
+  — integrationerna, se § 3.5 —
+integrations      — id, company_id, provider, connection_type, gateway_id?,
+                    settings, last_sync_at?, last_error?, last_error_at?,
+                    created_by_email
+integration_credentials — id, company_id, integration_id, access_token_sealed,
+                    refresh_token_sealed?, expires_at?, scope?
+gateways          — id, company_id, key_hash, machine_name?, version?,
+                    sources, last_heartbeat_at?, last_error?, last_error_at?,
+                    registered_at
+gateway_registration_tokens — id, company_id, token_hash, expires_at,
+                    used_at?, created_by_email
+gateway_commands  — id, company_id, gateway_id, integration_id?, type,
+                    payload?, status, result?, created_by_email?, acked_at?
+integration_mappings — id, company_id, integration_id, source, entity_type,
+                    external_id, customer_id?, order_id?, status,
+                    pending_reason?, data_hash?, last_synced_at?
+integration_records — id, company_id, integration_id, entity_type,
+                    external_id, data, data_hash, source_updated_at?
+integration_events — id, company_id, integration_id?, gateway_id?, level,
+                    message, details?
 ```
 
 ### Beslutade regler för stämpling (bestämt 2026-08-10)
@@ -1772,6 +1794,149 @@ kundens arbetsorder, det allt annat i Tikkr hänger på. I koden heter det
   kräver omvänd skattskyldighet och är inte byggt.
 - Ett företag med en beställning som inte är levererad eller avbruten går
   inte att radera.
+
+### 3.5 Integrationer (beslutat 2026-11-19, produktägarens val)
+
+Kunden ansluter Tikkr till sina egna system, och kunder och ordrar synkas
+därifrån, **envägs, källsystemet → Tikkr**. Första kundbehovet är Visma
+Administration (500/1000/2000) på kundens egen server. Nästa är Fortnox.
+
+**Begreppen, och de används likadant i kod, panel och dokumentation:**
+
+- **Integration**: ett externt system arbetsytan ansluter Tikkr till.
+- **Gateway**: Tikkr Gateway, en Windows-tjänst som installeras hos kunden
+  med en MSI och läser ett LOKALT system. Behövs bara för lokala system. Egen
+  kod i repot `TERAFALK/tikkr-gateway` (C#/.NET), med samma flöde som här:
+  gren, PR, `dev`, `prod`, tagg.
+- **Anslutningstyp**: `gateway` (data kommer via gatewayen) eller `oauth`
+  (Tikkrs server hämtar själv från systemets moln-API).
+
+**Gatewayen är dum.** Den läser poster och skickar dem med källsystemets id,
+utgående över HTTPS och utan öppna portar hos kunden. All matchning och
+koppling sker här, så att en regel kan ändras utan att en ny MSI skickas ut.
+
+**Båda anslutningstyperna matar SAMMA väg in**: normalisering, matchning,
+kopplingstabell, inkorg och logg. En ny integration är en ny provider i
+registret, inte nya sidor.
+
+**Status lagras inte, den härleds** ur gatewayens senaste kontakt och det
+senaste felet, av samma skäl som ett saldo aldrig lagras bredvid sina poster.
+
+**Matchningen av kunder**, i ordning: befintlig koppling uppdateras; samma
+organisationsnummer efter normalisering kopplas automatiskt, men bara vid
+exakt en träff; namn, e-post, telefon och kundnummer blir bara FÖRSLAG i
+inkorgen; ingen träff ger en ny kund eller en post i inkorgen, efter
+inställningen. Kundnumret är unikt per arbetsyta, så en ny kund vars nummer
+redan finns hamnar i inkorgen.
+
+Reglerna står i `src/lib/integrations/matching.ts` som rena funktioner och
+prövas av `tests/integration-matching.test.ts`. Att de görs i databasen
+prövas av `tests/customer-sync.test.ts`. Tre följder som inte är självklara:
+
+- **En kund kopplas högst en gång per integration.** Två Visma-kunder på samma
+  Tikkr-kund vore två källor som skriver över varandra. Därför hamnar en
+  organisationsnummerträff på en redan kopplad kund i inkorgen.
+- **En post som kopplats loss kopplas inte automatiskt igen**, inte ens på
+  organisationsnummer (`pending_reason = 'unlinked'`). Någon har sagt att
+  träffen var fel, och beslutet ligger kvar hos dem.
+- **Ett kundnummer som en annan kund redan har skrivs inte över.** Resten av
+  fälten uppdateras, och loggen säger varför numret står kvar.
+
+En post förs in i Tikkr innan rådatan sparas. Faller den sparas inte heller
+fingeravtrycket, och nästa synk försöker igen i stället för att se posten som
+oförändrad.
+
+**Ordrar** matchas på ordernumret och kopplas till kund via kundens koppling.
+Saknar kunden koppling väntar ordern tills den finns. Systemet gissar aldrig.
+En order stängs aldrig automatiskt för att den försvunnit ur källan: någon
+kan stå instämplad på den.
+
+Ordrarna i detalj (beslutat 2026-11-19), i `order-sync.ts`, prövade av
+`tests/order-sync.test.ts`:
+
+- **Bara öppna ordrar tas med som standard** (produktägarens val). Visma
+  skickar `open`, `delivered`, `invoiced` eller `cancelled`. En levererad
+  order är klar att faktureras och ska inte få ny tid.
+- **En order utanför filtret hamnar inte i inkorgen.** Rådatan sparas ändå,
+  så att en order som öppnas igen kommer in.
+- **En kopplad order som faktureras eller makuleras i källan står kvar som
+  öppen** i Tikkr. Panelen märker den "Avslutad i Visma Administration", och
+  administratören stänger den som vanligt.
+- **En väntande order släpps när kunden kopplas**, oavsett om kopplingen
+  kommer från en synk eller från inkorgen. Den körs om ur rådatan.
+- **En order i Tikkr med samma nummer är samma order.** Ett snabbjobb från
+  skärmen kopplas, får kunden och räknas som granskat. Har den en annan kund
+  hamnar den i inkorgen.
+- **En order utan kund i källan** skapas utan kund, som i Tikkr i övrigt.
+
+**Källan äger sina fält**, alltså namn, nummer, organisationsnummer, kontakt
+och adress, och skriver över dem på kopplade poster. **Tikkr äger sina**:
+påslag, rabatt, anteckningar, aktiv, fast pris, beräkningar och allt som rör
+tid. Ingest är idempotent: samma post två gånger ger aldrig en dubblett.
+
+**Integrationerna rör bara kunder och ordrar**, aldrig stämplingar,
+löneunderlaget eller planeringen.
+
+**Gateway-API:t ligger under `/api/gateway/v1`** och är ett kontrakt med
+installationer vi inte styr över. Inom v1 läggs fält till men tas aldrig
+bort. Schemana står i `src/lib/integrations/gateway-schema.ts` (zod), och
+rutterna validerar mot dem. OpenAPI-specen byggs av samma scheman och sparas i
+`openapi/gateway-v1.json`. Gatewayens C#-klient genereras ur specen.
+`tests/gateway-openapi.test.ts` fäller en sparad spec som glidit från koden,
+och skriver om den med `UPDATE_OPENAPI=1`.
+
+- **Nyckeln** (`tgk_…`) löses in mot en engångstoken (`tgr_…`) som gäller
+  ett dygn. Båda sparas bara som SHA-256, som kioskens token. Varje rutt utom
+  registreringen går genom `withGateway()`, vilket bevisas av
+  `tests/gateway-coverage.test.ts`. Företaget tas ur nyckeln, aldrig ur
+  begäran.
+- **Poster från fel instans avvisas.** Ingest prövar att posterna kommer från
+  det Visma-företag som är valt i Tikkr. Annars hade fel företags kunder
+  kopplats mot de riktiga.
+- **Prenumerationslåset stoppar inte gatewayen**, lika lite som skärmarna.
+- **Nya gatewayversioner** står i `gateway-release.ts` och når kunderna genom
+  en PR, så att de provas i labbet först.
+- **MSI:n hämtas av Tikkr** från releasen i det privata repot
+  `TERAFALK/tikkr-gateway`, med läsnyckeln `GATEWAY_RELEASES_TOKEN`, och
+  skickas vidare utan att läsas in i minnet: till administratören
+  (`/api/admin/gateway/download`) och till gatewayen
+  (`/api/gateway/v1/updates/download`), som bara får den version Tikkr pekar
+  ut. Gatewayen kontrollerar SHA-256 och signaturen själv. Releasen har också
+  en setup.exe med Tikkrs ikon, men Tikkr lämnar ut MSI:n (beslutat
+  2026-11-19, produktägarens val): det är vad IT-avdelningar, GPO och Intune
+  förväntar sig, och en dator ska bara installeras på ett sätt.
+- **Panelen förklarar inte gatewayen.** Ingen text om hur den ansluter, enligt
+  TONE-OF-VOICE.md. Registreringstoken avgör vilken integration den kopplas
+  till.
+
+**Panelen** (tillagt 2026-11-19) ligger under Inställningar, i avsnittet
+**Kopplingar**, eftersom en integration sätts upp en gång och sedan står.
+Översikten har ett kort per provider, och varje integration har samma flikar:
+Översikt, Inställningar, Kopplingar (inkorgen, kopplade, ignorerade), Logg och
+Anslutning. Inställningarna ritas ur providerns fältlista, så en ny provider
+behöver inga nya sidor.
+
+- **Systemets logotyp visas** (ändrat 2026-11-20, produktägarens val; var två
+  bokstäver) på kortet i översikten och i integrationens sidhuvud, så att
+  integrationen känns igen. Filen ligger under `public/integrationer/` och
+  pekas ut med `logo` på providern. Saknas den visas två bokstäver.
+- **Texterna nämner inte källsystemet där de gäller alla integrationer**
+  (beslutat 2026-11-20, produktägarens krav). Menyn säger "Kunder och ordrar
+  från affärssystem", och statusar och fel säger "systemet". Systemets namn
+  står bara på dess egen sida och i hjälpguidens steg som gäller det.
+- **En gateway räknas som tyst** efter `GATEWAY_SILENT_AFTER_MINUTES`, med 15
+  minuter som förval. Statusen räknas i `status.ts` och prövas av
+  `tests/integration-status.test.ts`.
+- **Förslagen i inkorgen** räknas för hela sidan på en gång, mot kunderna som
+  hämtas en gång, och lagras aldrig.
+- **Registreringstoken visas en gång**, med kommandot för tyst installation.
+- **Synka nu och Läs om allt är uppdrag** i `gateway_commands`, som gatewayen
+  hämtar, utför och kvitterar med ett besked. Beskedet står i loggen och på
+  Översikt. Ett uppdrag som redan väntar på integrationens gateway ger inget
+  nytt, och ett uppdrag kvar på en utbytt gateway spärrar ingenting.
+
+**Bas tills vidare.** Om integrationer blir ett tillval (§ 3.1) avgörs
+senare. En grind går att lägga på utan att någon data ändras.
 
 ## 4. Kritiska säkerhetskrav
 
