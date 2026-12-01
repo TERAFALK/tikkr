@@ -131,10 +131,11 @@ Den hålls isär på fyra sätt, och alla fyra ska finnas kvar:
 ### Kärnflöde (kiosk)
 
 En anställd går fram till en touchskärm, trycker på sitt namn, stämplar in/ut,
-väljer order och arbetsmoment (t.ex. "Svetsning"). Stämplar personen in på ett
-nytt jobb **på samma arbetsmoment** stämplas hen automatiskt ut från det förra
-— en maskin kör ett jobb i taget. Stämplar hen in på ett **annat** moment
-läggs det till bredvid, och båda löper parallellt.
+väljer order och arbetsmoment (t.ex. "Svetsning"). Ett jobb är order OCH
+moment. **Byt jobb** stämplar ut det förra när det nya startat. **Lägg till
+jobb** lägger det nya bredvid, och båda löper parallellt, också samma moment
+på en annan order (ändrat 2026-12-01, se regel 2 i § 3). Bara samma order och
+moment en gång till ersätter det som pågår.
 
 **Ingen PIN-kod. Ingen bekräftelseruta.** Ett tryck ska räcka och det ska kännas
 omedelbart (optimistisk UI-uppdatering). Den enda koden på skärmen är den som
@@ -159,10 +160,41 @@ ordrar får höga nummer, och det är dem folk stämplar på. Sorteringen sker i
 koden och inte i databasen, eftersom numret är en textsträng — som text kommer
 "99" efter "426". Nummer som inte är tal hamnar sist, i bokstavsordning.
 
+**Rutnätet med öppna ordrar har en bokstavsrad efter KUNDEN** (beslutat
+2026-12-01, kundens begäran). Order 1234 hos Kalles Mekaniska ligger under K.
+Den som letar sin order vet vilken kund den gäller, och numren börjar alla på
+samma siffror. Raden visas över tolv ordrar, samma gräns som kundvalet för
+snabbjobb, och har bara de bokstäver som någon kund i listan börjar på, som
+alla bokstavsrader på skärmen. Ordrar utan kund ligger under **Utan kund**,
+sist i raden. Inom en bokstav står det högsta numret först, som förut.
+
 **Snabbjobb nås från båda hållen** (ändrat 2026-10-07): knappen i ordervyn och
 en egen knapp under knappsatsen. Vägen fanns redan via ett okänt nummer, men
 den som inte HAR ett nummer såg ingen väg alls, och knappsatsen är första vyn
 även vid jobbyte.
+
+**Knappsatsen tar emot ett tangentbord** (beslutat 2026-12-01, kundens
+begäran). Kunder som stämplar på en dator slår in numret med
+siffertangenterna eller sifferblocket. Backspace tar bort, och Enter gör det
+den stora knappen gör. Inget annat: inga modifierare, ingen nedhållen siffra,
+och ingen annan vy tar emot tangenter. Tangenterna avgörs i
+`src/lib/kiosk-keys.ts`, och `tests/kiosk-keys.test.ts` fäller det.
+Stämplingsskärmarna vi säljer har inget tangentbord och märker ingenting:
+inget fält får fokus, så Androids tangentbord fälls aldrig upp.
+
+**En klocka står mitt i sidhuvudet** (beslutat 2026-12-01, kundens begäran),
+digital med sekunder (`KioskClock.tsx`). Den visar företagets tidszon och går
+på serverns klocka, mätt vid varje hämtning av läget, eftersom skärmens klocka
+inte litas på (regel 2). Den syns från `xl` och uppåt, där den ryms utan att
+ligga över något man trycker på, och viker för kön när den står fast.
+
+**En bruten anslutning syns över hela bredden** (beslutat 2026-12-01, kundens
+begäran). Efter tre missade hämtningar i rad, ungefär femton sekunder, eller
+direkt när webbläsaren vet att nätet är borta, står ett gult band under
+sidhuvudet: Ingen anslutning till servern, att stämplingen fungerar, hur många
+stämplingar som väntar och när skärmen senast hade kontakt. Till dess syntes ett
+avbrott bara i kugghjulet, och i kön först när någon tryckt. Hämtningen av
+läget görs nu även när tryck ligger i kön; bara tillämpningen väntar.
 
 ### Adminflöde
 
@@ -314,6 +346,17 @@ kundens sida under Stämplingsskärmar (`kiosk_devices.contact_alert`). Skärmen
 försvinner då ur plattformens bevakning och ur Att göra på kundens översikt.
 Stämplingen rörs inte.
 
+**Varje skärm visar alla anställda eller ett urval** (beslutat 2026-12-01,
+kundens begäran). Kunden stämplar på datorer där ibland bara en person sitter.
+Under Stämplingsskärmar har varje skärm knappen **Anställda**: ett sökfält,
+**Alla anställda** överst och en bock per aktiv anställd. Förvalet är alla.
+Urvalet ligger i `kiosk_device_employees`, och **raden är tillståndet**: inga
+rader betyder alla, också de som läggs upp senare, och är alla markerade sparas
+det som alla. Med ett urval syns en nyanställd först när någon väljer hen.
+Urvalet styr bara vad skärmen visar. Stämplingen prövar det inte, eftersom ett
+tryck från kön aldrig ska avvisas för att urvalet ändrats medan det låg där.
+Se `kiosk-employees.ts` och `tests/kiosk-employees.test.ts`.
+
 **Stämplingsskärmar vi säljer fjärrstyrs från panelen, aldrig från skärmen**
 (beslutat 2026-10-19). En skärm som kör i Fully Kiosk rapporterar sin
 version, sitt nät och sitt serienummer, och får då knappen Fjärrstyrning
@@ -353,7 +396,7 @@ via `company_id`-filtrering i koden.
 ### MVP-omfattning
 
 - Stämplingsskärm (touch): välj namn → stämpla in/ut → välj order → välj moment
-- Automatisk utstämpling vid byte av jobb på samma arbetsmoment
+- Automatisk utstämpling vid byte av jobb
 - Adminpanel: CRUD för anställda, ordrar, moment
 - Rapporter med export till Excel (ev. PDF)
 - Multi-tenant: ett företag = en isolerad arbetsyta, samma kodbas
@@ -368,7 +411,6 @@ via `company_id`-filtrering i koden.
 | Styling | Tailwind CSS | Snabbt, snyggt, konsekvent |
 | Databas | Vanlig Postgres-container (bara databasen) | Enklast möjliga — ingen plattform ovanpå att sköta |
 | Databaskoppling | Prisma (ORM) | Enkelt och säkert sätt att prata med databasen |
-| Validering av API | zod (tillagt 2026-11-19, produktägarens val) | Kontrollerar det gatewayen skickar, och samma scheman ger OpenAPI-specen, utan fler bibliotek |
 | Reverse proxy / HTTPS | **Labb:** Nginx Proxy Manager (fanns redan). **Produktion:** Caddy. | NPM äger redan port 80/443 i labbet — rör det inte. I produktion väljs Caddy för att konfigurationen då ligger som textfil i git och servern kan återskapas identiskt, vilket NPM:s webbgränssnitt inte tillåter. |
 | Server | Egen VPS hos **Glesys** (Falkenberg/Stockholm) | Enda löpande kostnaden. Svensk drift krävs — integritetspolicyn och biträdesavtalet anger servrar i Sverige |
 | Betalning | Stripe (Billing/Subscriptions) | Ingen fast avgift, styr åtkomst automatiskt, självbetjäning |
@@ -447,6 +489,8 @@ kiosk_devices  — id, company_id, name, token_hash?, pairing_code_hash?,
                  wifi_ssid?, wifi_signal?, reported_at?,
                  kiosk_config_id?, applied_config_version_id?,
                  config_applied_at? (de tre sista döda)
+kiosk_device_employees — id, company_id, kiosk_device_id, employee_id
+                 (inga rader = skärmen visar alla)
 support_visits — id, company_id, email, started_at, last_seen_at
 feedback_messages — id, company_id, author_user_id?, author_email, author_name?,
                  kind, area?, page?, body, done_at?, done_note?, done_by_email?
@@ -516,27 +560,6 @@ shop_products     — id, key, slug, kind, name, summary, description,
 shop_product_images — id, product_id, data?, mime_type?, static_path?, alt,
                     illustration, sort_order
 shop_prices       — död, ersatt av shop_products.price_ore (se § 3.4)
-
-  — integrationerna, se § 3.5 —
-integrations      — id, company_id, provider, connection_type, gateway_id?,
-                    settings, last_sync_at?, last_error?, last_error_at?,
-                    created_by_email
-integration_credentials — id, company_id, integration_id, access_token_sealed,
-                    refresh_token_sealed?, expires_at?, scope?
-gateways          — id, company_id, key_hash, machine_name?, version?,
-                    sources, last_heartbeat_at?, last_error?, last_error_at?,
-                    registered_at
-gateway_registration_tokens — id, company_id, token_hash, expires_at,
-                    used_at?, created_by_email
-gateway_commands  — id, company_id, gateway_id, integration_id?, type,
-                    payload?, status, result?, created_by_email?, acked_at?
-integration_mappings — id, company_id, integration_id, source, entity_type,
-                    external_id, customer_id?, order_id?, status,
-                    pending_reason?, data_hash?, last_synced_at?
-integration_records — id, company_id, integration_id, entity_type,
-                    external_id, data, data_hash, source_updated_at?
-integration_events — id, company_id, integration_id?, gateway_id?, level,
-                    message, details?
 ```
 
 ### Beslutade regler för stämpling (bestämt 2026-08-10)
@@ -558,27 +581,34 @@ integration_events — id, company_id, integration_id?, gateway_id?, level,
    inte tvingas leva med "Städnign" i listan för alltid. Samma avvägning som
    för stationer utan planer, se regel 8. Knappen visas bara när räknaren står
    på noll, och åtgärden räknar om själv innan den raderar.
-2. **En anställd kan ha flera pågående stämplingar — en per arbetsmoment.**
-   (Ändrat 2026-09-23. Tidigare gällde högst en stämpling alls.)
+2. **En anställd kan ha flera pågående stämplingar — en per JOBB, och ett jobb
+   är order OCH arbetsmoment.** (Ändrat 2026-12-01, produktägarens beslut.
+   2026-09-23 till 2026-12-01 gällde en per arbetsmoment, och före det högst
+   en stämpling alls.)
 
-   Skälet: en operatör kör ibland två maskiner samtidigt. Går två maskiner en
-   timme är det två maskintimmar, och båda ordrarna ska betala sin. Timkostnaden
-   sitter på arbetsmomentet, och **momentet är maskinen** — därför är det
-   momentet och inte personen som får ha ett jobb i taget.
+   **Ett moment är ett moment, inte en maskin.** En anställd kan göra samma
+   moment på flera ordrar samtidigt, och båda ordrarna ska betala sin tid.
+   Regeln från 2026-09-23 byggde på att momentet var maskinen, och Lägg till
+   jobb på samma moment stämplade därför ut det första jobbet utan att någon
+   bett om det, och utan något besked. Pilotkunden hittade felet i v1.2.1.
+   Maskinerna är stationerna i planeringen (regel 8), och de rör inte
+   stämplingen.
 
-   Skyddet mot dubbelfakturering försvann inte, det smalnade av: aldrig två
-   öppna stämplingar på samma maskin. Den garantin ligger i `clockIn`, och
+   Skyddet mot dubbelfakturering ligger kvar för samma jobb: aldrig två öppna
+   stämplingar på samma order och moment. Den garantin ligger i `clockIn`, och
    `assertNoOverlap` vaktar samma sak för tider som skrivs in för hand.
 
-   Konsekvens: en utstämpling måste peka ut VILKET jobb den gäller. Gör den
-   inte det, och flera jobb pågår, stängs det senast påbörjade och posten
-   flaggas för granskning — aldrig ett felsvar, eftersom offline-kön kastar
-   tryck som får 4xx och arbetstid då går förlorad.
+   Konsekvens: en utstämpling måste peka ut VILKET jobb den gäller, med order
+   och moment. Gör den inte det, och flera jobb pågår, stängs det senast
+   påbörjade och posten flaggas för granskning — aldrig ett felsvar, eftersom
+   offline-kön kastar tryck som får 4xx och arbetstid då går förlorad. Samma
+   sak gäller ett tryck med moment men utan order, som en skärm med den
+   förra versionen skickar tills den laddats om.
 
    **Ett köat tryck avvisas inte för att världen hunnit ändras** (tillagt
    2026-10-05). En order som stängts medan trycket låg i kön stoppar det
    inte; det registreras och flaggas. Ett tryck som kommer fram efter en
-   senare stämpling på samma moment blir ett avslutat pass fram till nästa
+   senare stämpling på samma jobb blir ett avslutat pass fram till nästa
    början, i stället för ett öppet jobb som överlappar. Kön tar bara bort ett
    tryck när servern själv svarat 400 eller 409 med ett besked — 401 och
    proxyns felsidor behåller det.
@@ -612,8 +642,8 @@ integration_events — id, company_id, integration_id?, gateway_id?, level,
    arbetade hela tiden. Se `extendAutoClosed` i `clock.ts`.
 
 4. **Självkostnaden är personens sats PLUS momentets** (bestämt 2026-09-25).
-   Momentet är maskinen, `employees.cost_rate_ore` är människan, och en
-   verkstad betalar för båda samtidigt. Svetsar Anna, som kostar 350 kr i
+   Momentets sats är maskinens eller arbetets, `employees.cost_rate_ore` är
+   människans, och en verkstad betalar för båda samtidigt. Svetsar Anna, som kostar 350 kr i
    timmen, vid en fräs som kostar 500, är raden 850 kr per timme.
 
    Båda satserna **kopieras till stämplingen** och läses aldrig upp i
@@ -1007,8 +1037,8 @@ integration_events — id, company_id, integration_id?, gateway_id?, level,
    kan flytta en stämplad timme vore ett fakturafel.
 
    **En station gör ETT arbetsmoment; ett arbetsmoment kan finnas på flera
-   stationer.** Momentet är maskinen (regel 2), men en verkstad har ofta två
-   fräsar. Villkoret `block.momentId === station.momentId` kan inte uttryckas i
+   stationer.** Stationen är maskinen och momentet arbetet, och en verkstad
+   har ofta två fräsar. Villkoret `block.momentId === station.momentId` kan inte uttryckas i
    databasen (`db push` saknar CHECK) och vaktas i `planning.ts`, som är enda
    vägen in — samma konstruktion som `clock.ts` har för `kind`.
 
@@ -1542,13 +1572,13 @@ bort helt finns fortfarande GDPR-raderingen i inställningarna.
 
 **Ett dubbeljobb läggs in för hand i ett steg** (beslutat 2026-11-23,
 pilotkundens begäran). Ny stämpling har Lägg till samtidig stämpling, som gör
-det Lägg till jobb gör på stämplingsskärmen: samma person, ett annat
-arbetsmoment och egna tider, eftersom jobben på skärmen stämplas ut var för
+det Lägg till jobb gör på stämplingsskärmen: samma person, ett annat jobb
+och egna tider, eftersom jobben på skärmen stämplas ut var för
 sig. Tiderna fylls i från första raden. Allt sparas eller ingenting
 (`createManualEntries` i `clock.ts`). **Varje rad väljer ordertid eller
 improduktiv tid** (ändrat 2026-11-23, produktägarens val), som skärmen, där
-Lägg till jobb tar vilket jobb som helst. Bara samma moment två gånger
-samtidigt stoppas. Improduktiv tid når aldrig fakturan, även bredvid en order.
+Lägg till jobb tar vilket jobb som helst. Bara samma order och moment två
+gånger samtidigt stoppas (ändrat 2026-12-01, var samma moment). Improduktiv tid når aldrig fakturan, även bredvid en order.
 
 **Improduktiv tid går att lägga in för hand** (ändrat 2026-10-13). Ny
 stämpling lade bara in ordertid, med skälet att glömd improduktiv tid hellre
@@ -1742,149 +1772,6 @@ kundens arbetsorder, det allt annat i Tikkr hänger på. I koden heter det
   kräver omvänd skattskyldighet och är inte byggt.
 - Ett företag med en beställning som inte är levererad eller avbruten går
   inte att radera.
-
-### 3.5 Integrationer (beslutat 2026-11-19, produktägarens val)
-
-Kunden ansluter Tikkr till sina egna system, och kunder och ordrar synkas
-därifrån, **envägs, källsystemet → Tikkr**. Första kundbehovet är Visma
-Administration (500/1000/2000) på kundens egen server. Nästa är Fortnox.
-
-**Begreppen, och de används likadant i kod, panel och dokumentation:**
-
-- **Integration**: ett externt system arbetsytan ansluter Tikkr till.
-- **Gateway**: Tikkr Gateway, en Windows-tjänst som installeras hos kunden
-  med en MSI och läser ett LOKALT system. Behövs bara för lokala system. Egen
-  kod i repot `TERAFALK/tikkr-gateway` (C#/.NET), med samma flöde som här:
-  gren, PR, `dev`, `prod`, tagg.
-- **Anslutningstyp**: `gateway` (data kommer via gatewayen) eller `oauth`
-  (Tikkrs server hämtar själv från systemets moln-API).
-
-**Gatewayen är dum.** Den läser poster och skickar dem med källsystemets id,
-utgående över HTTPS och utan öppna portar hos kunden. All matchning och
-koppling sker här, så att en regel kan ändras utan att en ny MSI skickas ut.
-
-**Båda anslutningstyperna matar SAMMA väg in**: normalisering, matchning,
-kopplingstabell, inkorg och logg. En ny integration är en ny provider i
-registret, inte nya sidor.
-
-**Status lagras inte, den härleds** ur gatewayens senaste kontakt och det
-senaste felet, av samma skäl som ett saldo aldrig lagras bredvid sina poster.
-
-**Matchningen av kunder**, i ordning: befintlig koppling uppdateras; samma
-organisationsnummer efter normalisering kopplas automatiskt, men bara vid
-exakt en träff; namn, e-post, telefon och kundnummer blir bara FÖRSLAG i
-inkorgen; ingen träff ger en ny kund eller en post i inkorgen, efter
-inställningen. Kundnumret är unikt per arbetsyta, så en ny kund vars nummer
-redan finns hamnar i inkorgen.
-
-Reglerna står i `src/lib/integrations/matching.ts` som rena funktioner och
-prövas av `tests/integration-matching.test.ts`. Att de görs i databasen
-prövas av `tests/customer-sync.test.ts`. Tre följder som inte är självklara:
-
-- **En kund kopplas högst en gång per integration.** Två Visma-kunder på samma
-  Tikkr-kund vore två källor som skriver över varandra. Därför hamnar en
-  organisationsnummerträff på en redan kopplad kund i inkorgen.
-- **En post som kopplats loss kopplas inte automatiskt igen**, inte ens på
-  organisationsnummer (`pending_reason = 'unlinked'`). Någon har sagt att
-  träffen var fel, och beslutet ligger kvar hos dem.
-- **Ett kundnummer som en annan kund redan har skrivs inte över.** Resten av
-  fälten uppdateras, och loggen säger varför numret står kvar.
-
-En post förs in i Tikkr innan rådatan sparas. Faller den sparas inte heller
-fingeravtrycket, och nästa synk försöker igen i stället för att se posten som
-oförändrad.
-
-**Ordrar** matchas på ordernumret och kopplas till kund via kundens koppling.
-Saknar kunden koppling väntar ordern tills den finns. Systemet gissar aldrig.
-En order stängs aldrig automatiskt för att den försvunnit ur källan: någon
-kan stå instämplad på den.
-
-Ordrarna i detalj (beslutat 2026-11-19), i `order-sync.ts`, prövade av
-`tests/order-sync.test.ts`:
-
-- **Bara öppna ordrar tas med som standard** (produktägarens val). Visma
-  skickar `open`, `delivered`, `invoiced` eller `cancelled`. En levererad
-  order är klar att faktureras och ska inte få ny tid.
-- **En order utanför filtret hamnar inte i inkorgen.** Rådatan sparas ändå,
-  så att en order som öppnas igen kommer in.
-- **En kopplad order som faktureras eller makuleras i källan står kvar som
-  öppen** i Tikkr. Panelen märker den "Avslutad i Visma Administration", och
-  administratören stänger den som vanligt.
-- **En väntande order släpps när kunden kopplas**, oavsett om kopplingen
-  kommer från en synk eller från inkorgen. Den körs om ur rådatan.
-- **En order i Tikkr med samma nummer är samma order.** Ett snabbjobb från
-  skärmen kopplas, får kunden och räknas som granskat. Har den en annan kund
-  hamnar den i inkorgen.
-- **En order utan kund i källan** skapas utan kund, som i Tikkr i övrigt.
-
-**Källan äger sina fält**, alltså namn, nummer, organisationsnummer, kontakt
-och adress, och skriver över dem på kopplade poster. **Tikkr äger sina**:
-påslag, rabatt, anteckningar, aktiv, fast pris, beräkningar och allt som rör
-tid. Ingest är idempotent: samma post två gånger ger aldrig en dubblett.
-
-**Integrationerna rör bara kunder och ordrar**, aldrig stämplingar,
-löneunderlaget eller planeringen.
-
-**Gateway-API:t ligger under `/api/gateway/v1`** och är ett kontrakt med
-installationer vi inte styr över. Inom v1 läggs fält till men tas aldrig
-bort. Schemana står i `src/lib/integrations/gateway-schema.ts` (zod), och
-rutterna validerar mot dem. OpenAPI-specen byggs av samma scheman och sparas i
-`openapi/gateway-v1.json`. Gatewayens C#-klient genereras ur specen.
-`tests/gateway-openapi.test.ts` fäller en sparad spec som glidit från koden,
-och skriver om den med `UPDATE_OPENAPI=1`.
-
-- **Nyckeln** (`tgk_…`) löses in mot en engångstoken (`tgr_…`) som gäller
-  ett dygn. Båda sparas bara som SHA-256, som kioskens token. Varje rutt utom
-  registreringen går genom `withGateway()`, vilket bevisas av
-  `tests/gateway-coverage.test.ts`. Företaget tas ur nyckeln, aldrig ur
-  begäran.
-- **Poster från fel instans avvisas.** Ingest prövar att posterna kommer från
-  det Visma-företag som är valt i Tikkr. Annars hade fel företags kunder
-  kopplats mot de riktiga.
-- **Prenumerationslåset stoppar inte gatewayen**, lika lite som skärmarna.
-- **Nya gatewayversioner** står i `gateway-release.ts` och når kunderna genom
-  en PR, så att de provas i labbet först.
-- **MSI:n hämtas av Tikkr** från releasen i det privata repot
-  `TERAFALK/tikkr-gateway`, med läsnyckeln `GATEWAY_RELEASES_TOKEN`, och
-  skickas vidare utan att läsas in i minnet: till administratören
-  (`/api/admin/gateway/download`) och till gatewayen
-  (`/api/gateway/v1/updates/download`), som bara får den version Tikkr pekar
-  ut. Gatewayen kontrollerar SHA-256 och signaturen själv. Releasen har också
-  en setup.exe med Tikkrs ikon, men Tikkr lämnar ut MSI:n (beslutat
-  2026-11-19, produktägarens val): det är vad IT-avdelningar, GPO och Intune
-  förväntar sig, och en dator ska bara installeras på ett sätt.
-- **Panelen förklarar inte gatewayen.** Ingen text om hur den ansluter, enligt
-  TONE-OF-VOICE.md. Registreringstoken avgör vilken integration den kopplas
-  till.
-
-**Panelen** (tillagt 2026-11-19) ligger under Inställningar, i avsnittet
-**Kopplingar**, eftersom en integration sätts upp en gång och sedan står.
-Översikten har ett kort per provider, och varje integration har samma flikar:
-Översikt, Inställningar, Kopplingar (inkorgen, kopplade, ignorerade), Logg och
-Anslutning. Inställningarna ritas ur providerns fältlista, så en ny provider
-behöver inga nya sidor.
-
-- **Systemets logotyp visas** (ändrat 2026-11-20, produktägarens val; var två
-  bokstäver) på kortet i översikten och i integrationens sidhuvud, så att
-  integrationen känns igen. Filen ligger under `public/integrationer/` och
-  pekas ut med `logo` på providern. Saknas den visas två bokstäver.
-- **Texterna nämner inte källsystemet där de gäller alla integrationer**
-  (beslutat 2026-11-20, produktägarens krav). Menyn säger "Kunder och ordrar
-  från affärssystem", och statusar och fel säger "systemet". Systemets namn
-  står bara på dess egen sida och i hjälpguidens steg som gäller det.
-- **En gateway räknas som tyst** efter `GATEWAY_SILENT_AFTER_MINUTES`, med 15
-  minuter som förval. Statusen räknas i `status.ts` och prövas av
-  `tests/integration-status.test.ts`.
-- **Förslagen i inkorgen** räknas för hela sidan på en gång, mot kunderna som
-  hämtas en gång, och lagras aldrig.
-- **Registreringstoken visas en gång**, med kommandot för tyst installation.
-- **Synka nu och Läs om allt är uppdrag** i `gateway_commands`, som gatewayen
-  hämtar, utför och kvitterar med ett besked. Beskedet står i loggen och på
-  Översikt. Ett uppdrag som redan väntar på integrationens gateway ger inget
-  nytt, och ett uppdrag kvar på en utbytt gateway spärrar ingenting.
-
-**Bas tills vidare.** Om integrationer blir ett tillval (§ 3.1) avgörs
-senare. En grind går att lägga på utan att någon data ändras.
 
 ## 4. Kritiska säkerhetskrav
 

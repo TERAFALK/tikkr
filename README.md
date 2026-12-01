@@ -32,10 +32,10 @@
 | **Adminpanelen** | Kundens administratör | Anställda, kunder, ordrar, moment, rapporter, fakturaunderlag och efterkalkyl som PDF, Excel-export, granskning av flaggade stämplingar |
 | **Plattformspanelen** | Oss | Kundregister, supportläge (läsning, med spår), Stripe-artiklar, utskick och driftläge |
 
-Kärnflödet: ett tryck på namnet, ett på ordern, ett på momentet. Stämplar någon
-in på ett nytt jobb **på samma arbetsmoment** stämplas hen automatiskt ut från
-det förra — en maskin kör ett jobb i taget. Ett **annat** moment läggs till
-bredvid, och båda löper parallellt.
+Kärnflödet: ett tryck på namnet, ett på ordern, ett på momentet. Ett jobb är
+order och moment. **Byt jobb** stämplar ut det förra när det nya startat, och
+**Lägg till jobb** lägger det nya bredvid, också samma moment på en annan
+order. Bara samma order och moment en gång till ersätter det som pågår.
 
 ### Tillval
 

@@ -147,6 +147,26 @@ describe("samtidiga stämplingar för hand", () => {
     expect(await forCompany(companyId).timeEntry.count()).toBe(0);
   });
 
+  it("samma arbetsmoment på två ordrar samtidigt sparas", async () => {
+    const andra = (
+      await unsafeGlobalPrisma.order.create({
+        data: { companyId, orderNumber: "M-2" },
+      })
+    ).id;
+
+    const created = await createManualEntries(companyId, [
+      finished(),
+      {
+        ...finished(),
+        orderId: andra,
+        clockInAt: new Date("2026-09-01T08:00:00Z"),
+        clockOutAt: new Date("2026-09-01T16:00:00Z"),
+      },
+    ]);
+
+    expect(created).toHaveLength(2);
+  });
+
   it("ordertid och improduktiv tid samtidigt, åt båda hållen", async () => {
     const stadningen = {
       kind: "INDIRECT" as const,

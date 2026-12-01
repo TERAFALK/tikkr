@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { assertWritable, requireAdmin } from "@/lib/admin-session";
 import { startPairing } from "@/lib/kiosk-auth";
 import { createLicensedDevice, LicenseError } from "@/lib/licenses";
+import { KioskEmployeesError, setKioskEmployees } from "@/lib/kiosk-employees";
 
 const PATH = "/admin/installningar/skarmar";
 
@@ -195,4 +196,47 @@ export async function requestRestart(
 
   revalidatePath(PATH);
   return { ok: "Omstarten är skickad." };
+}
+
+/** Svaret från rutan Anställda på skärmen. */
+export interface KioskEmployeesState {
+  ok?: string;
+  error?: string;
+}
+
+/**
+ * VILKA ANSTÄLLDA SKÄRMEN VISAR (tillagt 2026-12-01, kundens begäran).
+ *
+ * `all` ikryssad betyder alla, också de som läggs upp senare. Annars är det
+ * de markerade `employeeIds`. Se kiosk-employees.ts, som prövar att skärmen
+ * och de anställda hör till företaget.
+ */
+export async function setDeviceEmployees(
+  _previous: KioskEmployeesState,
+  formData: FormData
+): Promise<KioskEmployeesState> {
+  const session = await requireAdmin();
+  await assertWritable(session);
+  const { db, companyId } = session;
+
+  const id = String(formData.get("id") ?? "");
+  if (!id) return { error: "Skärmen finns inte längre." };
+
+  const all = formData.get("all") === "1";
+  const ids = formData
+    .getAll("employeeIds")
+    .map((value) => String(value))
+    .filter(Boolean);
+
+  if (!all && ids.length === 0) return { error: "Välj minst en anställd." };
+
+  try {
+    await setKioskEmployees(db, companyId, id, all ? null : ids);
+  } catch (error) {
+    if (error instanceof KioskEmployeesError) return { error: error.message };
+    throw error;
+  }
+
+  revalidatePath(PATH);
+  return { ok: "Urvalet är sparat." };
 }

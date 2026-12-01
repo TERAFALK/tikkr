@@ -407,8 +407,16 @@ dialog {
   }
 }
 
+/*
+  `backwards` OCH INTE `both` (ändrat 2026-12-01). Med `both` låg slutläget
+  kvar efter animationen, och varje del av sidan blev då ett eget
+  staplingslager. En rullgardin i filtren ritades under blocket efter, hur
+  högt dess z-index än var, och ett element med `fixed` räknades mot delen
+  och inte mot fönstret. `backwards` behåller startläget före animationen,
+  så att inget blinkar fram, och lämnar ingenting kvar efter den.
+*/
 .panel-content > * {
-  animation: panel-in var(--motion-base) var(--ease-out-soft) both;
+  animation: panel-in var(--motion-base) var(--ease-out-soft) backwards;
 }
 
 /*

@@ -29,6 +29,8 @@ export const TENANT_SCOPED_MODELS = [
   "AdminUser",
   "AdminInvite",
   "KioskDevice",
+  // Vilka anställda en skärm visar. Se kiosk-employees.ts.
+  "KioskDeviceEmployee",
   // Löneunderlaget.
   "WorkSchedule",
   "ScheduleDay",
@@ -70,16 +72,6 @@ export const TENANT_SCOPED_MODELS = [
   "ShopOrder",
   "ShopOrderLine",
   "ShopOrderEvent",
-  // Integrationerna. Gatewayens nyckel och registreringstoken slås upp via
-  // unsafeGlobalPrisma, som kioskens token, och därefter går allt hit.
-  "Integration",
-  "IntegrationCredential",
-  "Gateway",
-  "GatewayRegistrationToken",
-  "GatewayCommand",
-  "IntegrationMapping",
-  "IntegrationRecord",
-  "IntegrationEvent",
 ] as const;
 
 export interface CompanyDbOptions {
