@@ -7,7 +7,7 @@
 #   beroenden  npm audit mot lockfilen
 #   hemligheter  gitleaks över hela historiken, eftersom repot är publikt
 #   kodanalys  semgrep med regler för TypeScript, Node och OWASP
-#   image      trivy mot Docker-imagen
+#   image      trivy mot Docker-imagen, bara varje måndag och för hand
 #
 # Verktygen hämtas i en låst version, och gitleaks med kontrollsumma. Versioner
 # väljs minst två veckor efter att de släppts, så att en kapad release hinner
@@ -120,10 +120,12 @@ jobs:
           --severity ERROR
           --error
 
-  # Bara mot prod och varje måndag, som bygget i ci.yml (ändrat 2026-11-27).
+  # Bara varje måndag och för hand (ändrat 2026-12-01). Mot prod och på
+  # taggarna skannar image.yml samma image som den publicerar; här fångas en
+  # ny sårbarhet i en image som inte ändrats.
   image:
     name: Docker-imagen (trivy)
-    if: github.event_name == 'schedule' || github.ref == 'refs/heads/prod' || github.base_ref == 'prod'
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 25
 

@@ -1,15 +1,11 @@
 # Kontrollen som körs innan något når dev eller prod.
 #
-# Varje pull request och varje push till dev och prod går igenom två jobb,
-# som körs samtidigt:
+# Varje pull request och varje push till dev och prod går igenom typkontroll
+# och alla tester, mot en riktig Postgres.
 #
-#   test   typkontroll och alla tester, mot en riktig Postgres
-#   image  bygger samma Docker-image som servern bygger
-#
-# IMAGEN BYGGS BARA MOT PROD (ändrat 2026-11-27). En PR mot dev kör bara
-# test, ungefär två minuter. Bygget tog lika lång tid till och fångar sällan
-# något i en vanlig ändring; det körs på PR:en dev → prod och på prod, alltså
-# före varje tagg, och release.sh vägrar en tagg utan grön CI.
+# DOCKER-IMAGEN BYGGS I image.yml (flyttad 2026-12-01), bara mot prod, som förut
+# (ändrat 2026-11-27), och på taggarna. Där publiceras den också, så att
+# produktionsservern hämtar den i stället för att bygga.
 #
 # Ett rött kryss på en PR betyder att den inte ska slås ihop. Det här
 # arbetsflödet driftsätter ingenting — produktionen uppdateras bara när någon
@@ -108,97 +104,3 @@ jobs:
       # scripts/no-npm-test.mjs.
       - name: Tester
         run: npx vitest run
-
-  image:
-    if: github.ref == 'refs/heads/prod' || github.base_ref == 'prod'
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-
-    env:
-      NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-    steps:
-      - uses: actions/checkout@v7
-
-      # Hela Dockerfilen, med next build inuti. Fångar det som bara går sönder
-      # i imagen och inte vid en vanlig build: Alpine i stället för Ubuntu,
-      # filer som inte följer med till standalone-katalogen, PDF-bibliotekets
-      # teckensnitt.
-      - name: Bygg Docker-imagen
-        run: >-
-          docker build --target runner --tag tikkr-app:ci
-          --secret id=npm_token,env=NODE_AUTH_TOKEN
-          --build-arg TIKKR_VERSION=ci-${{ github.sha }} .
-
-      # Startar imagen mot en riktig databas. Fångar det som bara går sönder i den
-      # färdiga imagen: filer som inte följt med, fel vid start och migrationer som
-      # inte går att köra i containern. Alla värden är påhittade.
-      - name: Starttest
-        run: |
-          docker build --target builder --tag tikkr-migrate:ci --secret id=npm_token,env=NODE_AUTH_TOKEN .
-
-          URL="postgresql://tikkr:tikkr@start-db:5432/tikkr?schema=public"
-          cat > start.env <<EOF_ENV
-          DATABASE_URL=$URL
-          AUTH_SECRET=starttest-ingen-hemlighet-alls-1234567890
-          AUTH_TRUST_HOST=true
-          APP_URL=http://localhost:3000
-          EOF_ENV
-          sed -i 's/^ *//' start.env
-
-          docker network create start
-          docker run -d --name start-db --network start \
-            -e POSTGRES_USER=tikkr -e POSTGRES_PASSWORD=tikkr -e POSTGRES_DB=tikkr \
-            postgres:17-alpine
-
-          for _ in $(seq 1 30); do
-            docker exec start-db pg_isready -U tikkr -d tikkr -q && break
-            sleep 1
-          done
-          sleep 3
-
-          docker run --rm --network start --env-file start.env \
-            tikkr-migrate:ci sh ./ops/migrate.sh
-
-          docker run -d --name start-app --network start --env-file start.env \
-            -p 3000:3000 tikkr-app:ci
-
-          for _ in $(seq 1 45); do
-            if curl -fsS --max-time 3 http://127.0.0.1:3000/api/health; then
-              echo
-              curl -fsS -o /dev/null --max-time 5 http://127.0.0.1:3000/admin/login
-              echo "Appen svarar."
-              exit 0
-            fi
-            sleep 2
-          done
-
-          docker logs --tail 60 start-app
-          echo "Appen svarar inte på /api/health efter 90 sekunder."
-          exit 1
-
-      # Compose-filerna läses som produktionen läser dem. Ett skrivfel i
-      # docker-compose.prod.yml syns annars först på lanseringskvällen.
-      #
-      # Kontrollen av porten: APP_BIND sätts med flit till 0.0.0.0, och
-      # produktionsfilen ska ändå låsa appen till 127.0.0.1. Docker öppnar
-      # publicerade portar förbi brandväggen.
-      - name: Kontrollera compose-filerna
-        env:
-          POSTGRES_PASSWORD: ci
-          AUTH_SECRET: ci
-          ACME_EMAIL: ci@example.com
-          APP_BIND: 0.0.0.0
-        run: |
-          docker compose -f docker-compose.yml config --quiet
-          docker compose -f docker-compose.yml -f docker-compose.prod.yml config --quiet
-
-          BIND="$(docker compose -f docker-compose.yml -f docker-compose.prod.yml \
-            config --format json | jq -r '[.services.app.ports[].host_ip] | join(",")')"
-          echo "Produktionens app-port binder till: $BIND"
-          [ "$BIND" = "127.0.0.1" ]
-
-      - name: Kontrollera skripten
-        run: |
-          bash -n scripts/*.sh ops/*.sh ops/hooks/*.sh
-          node ops/verify.mjs

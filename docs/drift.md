@@ -326,9 +326,14 @@ SPF, DKIM och DMARC måste vara satta för `tikkr.se`, annars hamnar
 Produktionen kör Caddy framför appen, på en egen Glesys-VPS. Hela
 konfigurationen ligger i `deploy/Caddyfile` och `docker-compose.prod.yml`.
 
-**Storlek:** 2 vCPU, 4 GB RAM, 50 GB disk, Ubuntu 26.04 LTS. Bygget sker på
-servern och tar ungefär 2 GB minne medan den gamla versionen kör vidare;
-resten är Postgres, appen och marginal. Glesys låter servern växa senare.
+**Storlek:** 2 vCPU, 4 GB RAM, 50 GB disk, Ubuntu 26.04 LTS, och 4 GB swap.
+Glesys låter servern växa senare.
+
+**Servern bygger ingenting** (ändrat 2026-12-01). Imagerna byggs i GitHub
+Actions och hämtas från ghcr.io, se punkt 12. Till v1.2.2 byggdes de på
+servern, och bygget tog slut på minnet medan den gamla versionen körde: servern
+svarade inte på flera minuter mitt i en release. `docker-compose.prod.yml`
+stänger av bygget helt, så att det inte kan hända igen av misstag.
 
 ### Grundskydd, före allt annat
 
@@ -339,6 +344,9 @@ resten är Postgres, appen och marginal. Glesys låter servern växa senare.
   `127.0.0.1` oavsett vad `.env` säger, och CI kontrollerar att den gör det.
 - **Säkerhetsuppdateringar** med `unattended-upgrades`, och omstart nattetid
   efter backupen. Containrarna startar själva (`restart: unless-stopped`).
+- **Swap, 4 GB**, och `vm.swappiness=10`, så att minnet används först och
+  swappen bara tar toppar. Utan swap stoppar kärnan inte en process som tar
+  slut på minnet förrän servern redan slutat svara. Se Uppsättning steg 2.
 - **Klockan:** `timedatectl` ska visa *System clock synchronized: yes*. För ett
   stämplingssystem är serverns klocka sanningen som skärmarna mäts mot.
 - **Tvåstegsinloggning** på GitHub, Glesys, Stripe och övervakningstjänsterna.
@@ -352,28 +360,47 @@ resten är Postgres, appen och marginal. Glesys låter servern växa senare.
 ### Uppsättning
 
 1. Peka DNS för `www.tikkr.se`, `tikkr.se` och `portal.tikkr.se` mot servern
-2. Installera Docker ur Dockers eget paketförråd, och lägg ditt konto i
+2. Lägg till swap, en gång. Kommandona efter varandra:
+
+```bash
+sudo fallocate -l 4G /swapfile
+```
+```bash
+sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile
+```
+```bash
+echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+```
+```bash
+echo 'vm.swappiness=10' | sudo tee /etc/sysctl.d/99-swappiness.conf && sudo sysctl --system
+```
+
+   `free -h` ska visa 4,0Gi på raden Swap.
+3. Installera Docker ur Dockers eget paketförråd, och lägg ditt konto i
    gruppen `docker`. Docker Compose behöver vara 2.24 eller nyare
    (`docker compose version`) för `!override` i produktionsfilen
-3. Klona repot till `/opt/tikkr`, ägt av ditt konto. Mappen hör till servern
+4. Klona repot till `/opt/tikkr`, ägt av ditt konto. Mappen hör till servern
    och inte till en person, och skripten har inga fasta sökvägar:
 
 ```bash
 sudo install -d -o "$USER" -g "$USER" /opt/tikkr && git clone https://github.com/TERAFALK/tikkr.git /opt/tikkr
 ```
 
-4. Skapa nätet appen och Caddy delar:
+5. Skapa nätet appen och Caddy delar:
 
 ```bash
 docker network create npm_proxy
 ```
 
-5. Fyll i `.env` utifrån `.env.example`. Utöver labbets värden krävs
+6. Fyll i `.env` utifrån `.env.example`. Utöver labbets värden krävs
    `TIKKR_ENV=production`,
-   `COMPOSE_FILE=docker-compose.yml:docker-compose.prod.yml`, `ACME_EMAIL`,
+   `COMPOSE_FILE=docker-compose.yml:docker-compose.prod.yml`,
+   `IMAGE_REPO=ghcr.io/terafalk/tikkr`, `ACME_EMAIL`,
    `APP_URL=https://portal.tikkr.se`, `MARKETING_HOST=www.tikkr.se,tikkr.se`
-   och `PORTAL_HOST=portal.tikkr.se`
-6. Driftsätt den första versionen, se [release.md](release.md):
+   och `PORTAL_HOST=portal.tikkr.se`. `NODE_AUTH_TOKEN` behövs inte, eftersom
+   servern inte bygger
+7. Logga in mot ghcr.io, se punkt 12
+8. Driftsätt den första versionen, se [release.md](release.md):
 
 ```bash
 ./ops/release.sh v1.0.0
@@ -483,7 +510,8 @@ Tikkr bygger på paket ur `tf-framework`, som ligger i GitHub Packages. Registre
 kräver inloggning även för att läsa. Nyckeln behövs bara när imagen byggs, och
 hamnar aldrig i imagen.
 
-**På servern**, labbet och produktionen, en gång:
+**På labbservern**, en gång. Produktionen bygger inte och behöver den inte,
+se punkt 12:
 
 1. Skapa en personlig token, classic, med **bara** `read:packages` och en utgångstid.
 2. Lägg den i `.env`:
@@ -506,3 +534,49 @@ faller `npm ci` i CI.
 
 Går nyckeln ut misslyckas bara bygget, och den gamla versionen kör vidare.
 
+---
+
+## 12. Imagerna från GitHub
+
+Produktionen bygger inte sina images; de byggs i GitHub Actions
+(`.github/workflows/image.yml`) när en tagg `v*` sätts på `prod`, och hämtas av
+`./ops/release.sh` (beslutat 2026-12-01). Samma image har då klarat starttestet
+och trivy innan den publiceras, och servern behöver varken byggminne eller
+nyckeln till paketen.
+
+| Image | Innehåll |
+|---|---|
+| `ghcr.io/terafalk/tikkr-app:v1.2.3` | appen |
+| `ghcr.io/terafalk/tikkr-migrate:v1.2.3` | migrationerna |
+
+**Vänta tills körningen Image är grön** för taggen innan release. Är den inte
+klar stoppar release.sh med "Kunde inte hämta", och den gamla versionen kör
+orörd.
+
+**Inloggningen mot ghcr.io**, en gång per server. Behövs så länge paketen är
+privata, och skadar inte om de blir publika. Samma slags token som i punkt 11:
+classic, **bara** `read:packages`, med en utgångstid, från ett konto i
+TERAFALK. Kör som kontot som kör release.sh, inte med sudo:
+
+```bash
+docker login ghcr.io -u <github-användare>
+```
+
+Token klistras in som lösenord och sparas i `~/.docker/config.json`. Går den
+ut stoppar release.sh innan något ändrats; logga in igen med en ny.
+
+**En äldre version som byggdes på servern** heter `tikkr-app:<version>` och
+inte som imagen från GitHub. För att kunna backa till den ges den det nya
+namnet, en gång, här med v1.2.2:
+
+```bash
+docker tag tikkr-app:v1.2.2 ghcr.io/terafalk/tikkr-app:v1.2.2 && docker tag tikkr-migrate:v1.2.2 ghcr.io/terafalk/tikkr-migrate:v1.2.2
+```
+
+Finns imagen inte kvar på servern går en äldre tagg att publicera för hand:
+**Actions → Image → Run workflow**, med taggen i fältet.
+
+**Labbet bygger som förut**, utan `IMAGE_REPO`, eftersom det kör grenar som
+aldrig publiceras. Ska labbet prova exakt den image produktionen får: sätt
+`IMAGE_REPO` i labbets `.env` och kör taggen eller en gren som publicerats för
+hand.
