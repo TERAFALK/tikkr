@@ -24,6 +24,7 @@ import EmployeeAvatar from "@/components/ui/EmployeeAvatar";
 import { formatSignedDuration } from "@/lib/format";
 import { padKeyOf } from "@/lib/kiosk-keys";
 import KioskSettings from "./KioskSettings";
+import KioskClock from "./KioskClock";
 
 /**
  * KIOSKSKÄRMEN.
@@ -295,6 +296,8 @@ interface Props {
    * src/lib/company-modules.ts.
    */
   payroll: boolean;
+  /** Företagets tidszon, för klockan i sidhuvudet. */
+  timeZone: string;
 }
 
 /** En rast som går att välja på skärmen. */
@@ -381,6 +384,13 @@ const IDLE_MS = 45_000;
 const SYNC_MS = 5_000;
 
 /**
+ * Så många missade hämtningar i rad innan skärmen säger att anslutningen är
+ * borta, alltså ungefär femton sekunder. En enstaka miss är ett segt nät och
+ * inget att larma om.
+ */
+const NO_CONTACT_AFTER = 3;
+
+/**
  * Hur ofta listorna med anställda, ordrar och moment hämtas om.
  *
  * Var femte minut tidigare, med skälet att listorna ändras sällan. Det stämde
@@ -422,6 +432,7 @@ export default function KioskScreen({
   hasLogo,
   notices,
   payroll,
+  timeZone,
 }: Props) {
   const router = useRouter();
   const [view, setView] = useState<View>({ name: "employees" });
@@ -431,6 +442,10 @@ export default function KioskScreen({
   const [receipt, setReceipt] = useState<string | null>(null);
   const [receiptVisible, setReceiptVisible] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Skärmens klocka mot serverns, i millisekunder. Null tills den mätts. Se
+  // KioskClock och syncActive.
+  const [clockOffsetMs, setClockOffsetMs] = useState<number | null>(null);
 
   /**
    * ANTALET TRYCK SOM LIGGER I KÖN, läsbart direkt.
@@ -669,6 +684,25 @@ export default function KioskScreen({
   // Tidpunkten då servern senast svarade. Visas i kugghjulet — en skärm som
   // tappat nätet ser annars likadan ut som en som fungerar.
   const [lastSyncedAt, setLastSyncedAt] = useState<Date | null>(null);
+
+  /**
+   * Hämtningar i rad som inte nått servern. Ett nätfel eller ett 5xx, som
+   * proxyns felsidor, räknas. Ett annat svar är ett svar: servern finns.
+   *
+   * Bandet om bruten anslutning visas vid NO_CONTACT_AFTER (tillagt
+   * 2026-12-01, kundens begäran). Till dess syntes ett avbrott bara i
+   * kugghjulet, och som köns besked först när någon tryckt.
+   */
+  const [failedSyncs, setFailedSyncs] = useState(0);
+  const noContact = failedSyncs >= NO_CONTACT_AFTER;
+
+  // Webbläsaren vet ibland direkt att nätet är borta. Då behövs ingen väntan.
+  useEffect(() => {
+    const onOffline = () => setFailedSyncs(NO_CONTACT_AFTER);
+    window.addEventListener("offline", onOffline);
+    if (!navigator.onLine) onOffline();
+    return () => window.removeEventListener("offline", onOffline);
+  }, []);
 
   /**
    * Om kön ska SYNAS, vilket inte är samma sak som att den har innehåll.
@@ -921,15 +955,25 @@ export default function KioskScreen({
    * lokala bilden nyare — trycket har hänt men ännu inte nått fram — och att
    * skriva över den skulle få namnet att blinka tillbaka till sitt gamla läge
    * framför den som just tryckt.
+   *
+   * Hämtningen görs ändå, och kön prövas när svaret kommit (ändrat
+   * 2026-12-01). Den hoppades över helt förut, och då visste skärmen inte om
+   * anslutningen fanns just när det spelade roll: när tryck låg kvar.
    */
   const syncActive = useCallback(async () => {
-    if (waitingRef.current > 0) return;
-
     try {
+      const sentAt = Date.now();
       const response = await fetch("/api/kiosk/state", { cache: "no-store" });
+
+      if (response.status >= 500) {
+        setFailedSyncs((count) => count + 1);
+        return;
+      }
+      setFailedSyncs(0);
       if (!response.ok) return;
 
       const data = (await response.json()) as {
+        now?: string;
         active: Record<string, ActiveJob[]>;
         breaks?: Record<string, KioskBreak>;
         device?: {
@@ -938,13 +982,32 @@ export default function KioskScreen({
         };
       };
 
-      setActive(data.active);
-      setBreaks(data.breaks ?? {});
       setLastSyncedAt(new Date());
-      applyDeviceSettings(data.device);
+
+      // Kön prövas här och inte före hämtningen: ett tryck kan ha lagts i kön
+      // medan svaret var på väg. Ljusstyrka och omstart väntar också, se
+      // applyDeviceSettings.
+      if (waitingRef.current === 0) {
+        setActive(data.active);
+        setBreaks(data.breaks ?? {});
+        applyDeviceSettings(data.device);
+      }
+
+      // Skillnaden mot serverns klocka, räknad mot mitten av anropet. Ett
+      // långsamt svar ger en osäker mätning och hoppas över, så att klockan
+      // inte hoppar fram och tillbaka på ett segt nät.
+      const receivedAt = Date.now();
+      const serverNow = data.now ? Date.parse(data.now) : NaN;
+      if (Number.isFinite(serverNow) && receivedAt - sentAt < 2_000) {
+        const offset = Math.round(serverNow - (sentAt + receivedAt) / 2);
+        setClockOffsetMs((current) =>
+          current !== null && Math.abs(current - offset) < 500 ? current : offset
+        );
+      }
     } catch {
       // Nätet är nere. Skärmen fortsätter visa det den vet, och kön tar hand
       // om det som trycks under tiden.
+      setFailedSyncs((count) => count + 1);
     }
   }, [applyDeviceSettings]);
 
@@ -1282,9 +1345,12 @@ export default function KioskScreen({
         deviceName={deviceName}
         view={view}
         waiting={waiting}
-        showQueue={stuck}
+        // Utan anslutning står kön i bandet nedanför i stället.
+        showQueue={stuck && !noContact}
         hasLogo={hasLogo}
         lastSyncedAt={lastSyncedAt}
+        timeZone={timeZone}
+        clockOffsetMs={clockOffsetMs ?? 0}
         onBack={goHome}
         onStepBack={
           previousView(view)
@@ -1310,6 +1376,14 @@ export default function KioskScreen({
             : null
         }
       />
+
+      {noContact && (
+        <NoContactBanner
+          waiting={waiting}
+          lastSyncedAt={lastSyncedAt}
+          timeZone={timeZone}
+        />
+      )}
 
       {/* Ligger överst och går inte att stänga. Den ska ses av någon som
           nämner den för chefen — meningen är inte att störa den som stämplar,
@@ -1675,6 +1749,8 @@ function Header({
   showQueue,
   hasLogo,
   lastSyncedAt,
+  timeZone,
+  clockOffsetMs,
   onBack,
   onStepBack,
   onFlex,
@@ -1687,6 +1763,8 @@ function Header({
   showQueue: boolean;
   hasLogo: boolean;
   lastSyncedAt: Date | null;
+  timeZone: string;
+  clockOffsetMs: number;
   onBack: () => void;
   /** Ett steg bakåt. Null när steget före är namnen. */
   onStepBack: (() => void) | null;
@@ -1701,10 +1779,24 @@ function Header({
     // Fast höjd. Avbryt-knappen är högre än resten av innehållet, och utan en
     // reserverad höjd växte rubriken när knappen dök upp — hela skärmen hoppade
     // nedåt mitt i ett val.
-    <header className="flex min-h-[88px] items-center gap-4 border-b border-neutral-200 bg-white px-4 py-3 sm:px-6">
+    <header className="relative flex min-h-[88px] items-center gap-4 border-b border-neutral-200 bg-white px-4 py-3 sm:px-6">
+      {/* KLOCKAN, mitt i sidhuvudet. Bara på en bred skärm: under xl ryms
+          den inte bredvid företagsnamnet, steget och knapparna, och den får
+          aldrig ligga över något man ska trycka på. Stämplingsskärmarna vi
+          säljer är 1920 breda. Kön, som är bredare, går före. */}
+      <div
+        className={`pointer-events-none absolute left-1/2 top-1/2 hidden -translate-x-1/2 -translate-y-1/2 ${
+          showQueue && waiting > 0 ? "2xl:block" : "xl:block"
+        }`}
+      >
+        <KioskClock timeZone={timeZone} offsetMs={clockOffsetMs} />
+      </div>
+
       <CompanyBadge companyName={companyName} hasLogo={hasLogo} size={40} />
 
-      <div className="min-w-0">
+      {/* Ett långt företagsnamn kortas där klockan står, så att det aldrig
+          når in under den. */}
+      <div className="min-w-0 xl:max-w-64">
         <p className="truncate text-[15px] font-semibold text-neutral-900">
           {companyName}
         </p>
@@ -1813,6 +1905,80 @@ function Header({
         )}
       </div>
     </header>
+  );
+}
+
+/**
+ * BANDET NÄR ANSLUTNINGEN ÄR BORTA (tillagt 2026-12-01, kundens begäran).
+ *
+ * Gult, som allt som kräver uppmärksamhet, och över hela bredden direkt under
+ * sidhuvudet. Det ska synas från andra sidan verkstaden. Stämplingen fungerar
+ * ändå, och bandet säger det, så att ingen slutar stämpla eller skriver upp
+ * tiden på en lapp. Försvinner av sig självt vid första svaret.
+ */
+function NoContactBanner({
+  waiting,
+  lastSyncedAt,
+  timeZone,
+}: {
+  waiting: number;
+  lastSyncedAt: Date | null;
+  timeZone: string;
+}) {
+  let since: string | null = null;
+  if (lastSyncedAt) {
+    try {
+      since = lastSyncedAt.toLocaleTimeString("sv-SE", {
+        hour: "2-digit",
+        minute: "2-digit",
+        timeZone,
+      });
+    } catch {
+      since = null;
+    }
+  }
+
+  return (
+    <div
+      role="status"
+      className="flex items-center gap-4 bg-amber-500 px-6 py-4 text-fjord"
+    >
+      <svg
+        viewBox="0 0 24 24"
+        className="h-9 w-9 shrink-0"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth={2}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M2 8.8a15 15 0 0 1 4.2-2.6" />
+        <path d="M9.5 5.2A15 15 0 0 1 22 8.8" />
+        <path d="M5 12.5a10 10 0 0 1 3.6-2" />
+        <path d="M13.5 10.2A10 10 0 0 1 19 12.5" />
+        <path d="M8.5 16.4a5 5 0 0 1 7 0" />
+        <path d="M12 20h.01" />
+        <path d="M3 3l18 18" />
+      </svg>
+
+      <div className="min-w-0">
+        <p className="text-xl font-semibold">Ingen anslutning till servern</p>
+        <p className="text-[15px]">
+          Stämplingen fungerar.{" "}
+          {waiting > 0
+            ? `${waiting} ${waiting === 1 ? "stämpling" : "stämplingar"} skickas när anslutningen återupprättas.`
+            : "Stämplingarna skickas när anslutningen återupprättas."}
+        </p>
+      </div>
+
+      {since && (
+        <p className="ml-auto shrink-0 text-right text-[15px] tabular-nums">
+          Senaste kontakt
+          <span className="block text-xl font-semibold">{since}</span>
+        </p>
+      )}
+    </div>
   );
 }
 

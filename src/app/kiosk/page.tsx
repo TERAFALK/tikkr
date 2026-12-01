@@ -324,6 +324,7 @@ export default async function KioskPage() {
     <KioskScreen
       companyName={session.companyName}
       deviceName={session.deviceName}
+      timeZone={company?.timezone ?? "Europe/Stockholm"}
       employees={employees.map((employee) => ({
         id: employee.id,
         name: employee.name,

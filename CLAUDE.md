@@ -182,6 +182,20 @@ och ingen annan vy tar emot tangenter. Tangenterna avgörs i
 Stämplingsskärmarna vi säljer har inget tangentbord och märker ingenting:
 inget fält får fokus, så Androids tangentbord fälls aldrig upp.
 
+**En klocka står mitt i sidhuvudet** (beslutat 2026-12-01, kundens begäran),
+digital med sekunder (`KioskClock.tsx`). Den visar företagets tidszon och går
+på serverns klocka, mätt vid varje hämtning av läget, eftersom skärmens klocka
+inte litas på (regel 2). Den syns från `xl` och uppåt, där den ryms utan att
+ligga över något man trycker på, och viker för kön när den står fast.
+
+**En bruten anslutning syns över hela bredden** (beslutat 2026-12-01, kundens
+begäran). Efter tre missade hämtningar i rad, ungefär femton sekunder, eller
+direkt när webbläsaren vet att nätet är borta, står ett gult band under
+sidhuvudet: Ingen anslutning till servern, att stämplingen fungerar, hur många
+stämplingar som väntar och när skärmen senast hade kontakt. Till dess syntes ett
+avbrott bara i kugghjulet, och i kön först när någon tryckt. Hämtningen av
+läget görs nu även när tryck ligger i kön; bara tillämpningen väntar.
+
 ### Adminflöde
 
 Administratör loggar in separat i en adminpanel, hanterar anställda/ordrar/
