@@ -46,6 +46,24 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: "v1.2.2",
+    date: "2026-12-01",
+    title: "Stämplingsskärmen",
+    added: [
+      "Varje stämplingsskärm kan visa alla anställda eller ett urval. Välj under Inställningar, Stämplingsskärmar, med knappen Anställda.",
+      "Ordernumret går att slå in med tangentbordet på en stämplingsskärm med tangentbord. Backspace tar bort en siffra och Enter går vidare.",
+      "Visa öppna ordrar har en bokstavsrad efter kundens namn när listan är lång. Ordrar utan kund står under Utan kund.",
+      "Stämplingsskärmen visar en klocka med sekunder i sidhuvudet.",
+    ],
+    improved: [
+      "Har stämplingsskärmen tappat anslutningen står det i ett gult band, med hur många stämplingar som väntar och när skärmen senast hade kontakt. Stämplingen fungerar som förut.",
+    ],
+    fixed: [
+      "Lägg till jobb stämplar inte längre ut ett pågående jobb med samma arbetsmoment på en annan order. Båda jobben pågår.",
+      "Rullgardinerna i filtren under Rapporter och Stämplingar hamnar inte längre bakom listan.",
+    ],
+  },
+  {
     version: "v1.1.0",
     date: "2026-11-28",
     title: "Frånvaroorsaker och sparande",
