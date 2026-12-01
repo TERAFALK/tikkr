@@ -1967,8 +1967,8 @@ function NoContactBanner({
         <p className="text-[15px]">
           Stämplingen fungerar.{" "}
           {waiting > 0
-            ? `${waiting} tryck skickas när anslutningen återupprättas.`
-            : "Trycken skickas när anslutningen återupprättas."}
+            ? `${waiting} ${waiting === 1 ? "stämpling" : "stämplingar"} skickas när anslutningen återupprättas.`
+            : "Stämplingarna skickas när anslutningen återupprättas."}
         </p>
       </div>
 

@@ -192,7 +192,7 @@ ligga över något man trycker på, och viker för kön när den står fast.
 begäran). Efter tre missade hämtningar i rad, ungefär femton sekunder, eller
 direkt när webbläsaren vet att nätet är borta, står ett gult band under
 sidhuvudet: Ingen anslutning till servern, att stämplingen fungerar, hur många
-tryck som väntar och när skärmen senast hade kontakt. Till dess syntes ett
+stämplingar som väntar och när skärmen senast hade kontakt. Till dess syntes ett
 avbrott bara i kugghjulet, och i kön först när någon tryckt. Hämtningen av
 läget görs nu även när tryck ligger i kön; bara tillämpningen väntar.
 
