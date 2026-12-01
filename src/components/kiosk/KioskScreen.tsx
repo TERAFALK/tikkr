@@ -1484,10 +1484,15 @@ export default function KioskScreen({
                 )}
               </div>
             }
+            // Bokstaven är KUNDENS, inte ordernumrets (beslutat 2026-12-01,
+            // kundens begäran). Den som letar sin order vet vilken kund den
+            // gäller, och numren börjar alla på samma siffror.
+            byLetter
             items={orders.map((order) => ({
               key: order.id,
               primary: order.orderNumber,
               secondary: order.customerName ?? undefined,
+              letter: order.customerName ? firstLetter(order.customerName) : null,
               onPick: () =>
                 setView({
                   name: "moment",
@@ -2054,6 +2059,12 @@ function firstLetter(name: string): string {
   return name.trim().charAt(0).toUpperCase();
 }
 
+/**
+ * Valet i bokstavsraden för det som saknar namn att sortera på, som en order
+ * utan kund. Står sist i raden, och bara när sådana finns.
+ */
+const NO_LETTER = "Utan kund";
+
 /** Bokstäverna som faktiskt börjar ett namn, i svensk ordning. */
 function firstLetters(names: string[]): string[] {
   return [...new Set(names.map(firstLetter))].sort((a, b) =>
@@ -2095,8 +2106,8 @@ function LetterBar({
           key={option}
           onClick={() => onPick(option)}
           className={`kiosk-press min-h-14 min-w-14 rounded-lg text-lg font-semibold ${
-            letter === option ? on : off
-          }`}
+            option.length > 1 ? "px-4" : ""
+          } ${letter === option ? on : off}`}
         >
           {option}
         </button>
@@ -3035,6 +3046,7 @@ function Chooser({
   empty,
   items,
   action,
+  byLetter = false,
 }: {
   title: string;
   empty: string;
@@ -3042,11 +3054,49 @@ function Chooser({
     key: string;
     primary: string;
     secondary?: string;
+    /** Bokstaven raden väljer på. Null hamnar under "Utan kund". */
+    letter?: string | null;
     onPick: () => void;
   }[];
   /** Valfri knapp bredvid rubriken, t.ex. vägen till knappsatsen. */
   action?: React.ReactNode;
+  /**
+   * Bokstavsrad över rutnätet när listan är lång, på samma gräns som
+   * kundvalet. Används av Visa öppna ordrar (tillagt 2026-12-01).
+   */
+  byLetter?: boolean;
 }) {
+  const [letter, setLetter] = useState<string | null>(null);
+
+  const letters = useMemo(
+    () =>
+      firstLetters(
+        items.flatMap((item) => (item.letter ? [item.letter] : []))
+      ),
+    [items]
+  );
+  const hasNone = items.some((item) => !item.letter);
+  const useAlphabet = byLetter && items.length > ALPHABET_THRESHOLD;
+
+  // Listan hämtas om i bakgrunden varje minut. Har den sista ordern på en
+  // bokstav stängts under tiden står bokstaven inte längre i raden, och då
+  // visas alla i stället för en tom lista.
+  const active =
+    letter === NO_LETTER
+      ? hasNone
+        ? letter
+        : null
+      : letter && letters.includes(letter)
+        ? letter
+        : null;
+
+  const shown =
+    useAlphabet && active !== null
+      ? items.filter((item) =>
+          active === NO_LETTER ? !item.letter : item.letter === active
+        )
+      : items;
+
   return (
     <div>
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
@@ -3056,11 +3106,19 @@ function Chooser({
         {action}
       </div>
 
+      {useAlphabet && (
+        <LetterBar
+          letters={hasNone ? [...letters, NO_LETTER] : letters}
+          letter={active}
+          onPick={setLetter}
+        />
+      )}
+
       {items.length === 0 ? (
         <Empty>{empty}</Empty>
       ) : (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
-          {items.map((item) => (
+          {shown.map((item) => (
             <button
               key={item.key}
               onClick={item.onPick}
