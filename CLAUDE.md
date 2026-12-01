@@ -2065,12 +2065,12 @@ akut rättelse. Taggen `v1.0.0`, satt 2026-10-31 men aldrig driftsatt, flyttades
 till den versionen. Ett engångsfall: nästa version går `dev` till `prod` som
 vanligt, och integrationerna följer då med.
 
-- **CI** (`.github/workflows/ci.yml`) kör typkontroll, alla tester mot en egen
-  Postgres, ett bygge av Docker-imagen och en kontroll av compose-filerna på
-  varje PR och push till `dev` och `prod`. Den driftsätter ingenting.
-  **Imagen byggs och skannas bara mot `prod`** (ändrat 2026-11-27,
-  produktägarens val): en PR mot `dev` kör typkontroll och tester, och den
-  fulla kontrollen körs före taggen. `release.sh` vägrar en tagg vars commit
+- **CI** (`.github/workflows/ci.yml`) kör typkontroll och alla tester mot en
+  egen Postgres på varje PR och push till `dev` och `prod`. Den driftsätter
+  ingenting. **Imagen byggs och skannas bara mot `prod`** (ändrat 2026-11-27,
+  produktägarens val), i `image.yml` sedan 2026-12-01, med starttest, trivy
+  och kontroll av compose-filerna: en PR mot `dev` kör typkontroll och tester,
+  och den fulla kontrollen körs före taggen. `release.sh` vägrar en tagg vars commit
   inte har grön CI.
 - **Säkerhetskontrollerna** (`.github/workflows/security.yml`, infört
   2026-10-18) körs på samma händelser och dessutom varje måndag:
@@ -2089,11 +2089,21 @@ vanligt, och integrationerna följer då med.
   SSH-nycklar hos GitHub.
 - **Imagen bär versionen** (`tikkr-app:v1.2.0`), som visas i `/api/health`.
   Den förra ligger kvar, så att backa koden är att starta den igen.
+- **Produktionen bygger inte, den hämtar** (beslutat 2026-12-01, användarens
+  val). En tagg `v*` på `prod` får `image.yml` att bygga, prova, skanna och
+  publicera `ghcr.io/terafalk/tikkr-app` och `-migrate` under taggens namn,
+  och `release.sh` hämtar dem när serverns `.env` har `IMAGE_REPO`. Skälet:
+  bygget av v1.2.2 tog slut på minnet på produktionsservern, som slutade svara
+  i flera minuter mitt i releasen. `docker-compose.prod.yml` stänger av bygget,
+  och servern fick 4 GB swap. Labbet bygger som förut, eftersom det kör grenar.
+  `IMAGE_REPO` står i `.env` och inte i `ops/app.conf`, eftersom compose bara
+  läser `.env` (`docs/drift.md` punkt 12).
 - **Databasen backas inte med koden.** Migrationer lägger till och tar inte
   bort, så att den förra versionen fungerar mot den nya databasen.
 
-Rutinen står i `docs/release.md`, servern i `docs/drift.md` punkt 8. Bygget
-sker på servern; appen startar om som en enda container, vilket är ett avbrott
+Rutinen står i `docs/release.md`, servern i `docs/drift.md` punkt 8 och 12.
+Imagen byggs i CI och hämtas av servern (2026-12-01; till dess byggdes den på
+servern); appen startar om som en enda container, vilket är ett avbrott
 på några sekunder som skärmarnas offline-kö täcker.
 
 **Nyheterna följer med koden** (beslutat 2026-10-10, issue #6). Under

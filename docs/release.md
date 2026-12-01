@@ -99,6 +99,15 @@ Eller från laptopen:
 gh release create v1.4.0 --target prod --generate-notes
 ```
 
+Taggen startar körningen **Image** i GitHub Actions, som bygger, provar,
+skannar och publicerar `ghcr.io/terafalk/tikkr-app:v1.4.0` och
+`tikkr-migrate:v1.4.0`. Den tar runt tio minuter. **Vänta tills den är grön**
+innan steg 4:
+
+```bash
+gh run list --workflow image.yml --limit 3
+```
+
 Releaseanteckningarna på GitHub byggs av PR-titlarna och är för oss. Lägg till
 en rad överst om releasen har en migration eller kräver något av kunden. Det
 kunden läser är nyheterna i steg 1.
@@ -119,8 +128,10 @@ innan det gör något. Därefter, i ordning:
 
 1. **Backup** av databasen. Filnamnet skrivs ut sist — det är
    återställningspunkten.
-2. **Bygge** medan den gamla versionen kör vidare. Går det sönder har ingenting
-   ändrats.
+2. **Hämtning** av imagen från ghcr.io medan den gamla versionen kör vidare.
+   Servern bygger inte (ändrat 2026-12-01, se [drift.md](drift.md) punkt 12).
+   Finns imagen inte, för att körningen Image inte är klar eller föll, stoppar
+   skriptet och ingenting har ändrats.
 3. **Migrationer**, och sedan den nya appen. Avbrottet är några sekunder;
    skärmarna köar trycken och skickar dem efteråt.
 4. **Kontroll** att `/api/health` svarar med den nya versionen.
@@ -158,7 +169,8 @@ deras faktura- och löneunderlag.
 ```
 
 Den förra imagen ligger kvar, så det tar under en minut. Tre äldre versioner
-sparas.
+sparas. En version från före 2026-12-01 byggdes på servern och har ett annat
+namn; se [drift.md](drift.md) punkt 12 om hur den görs körbar.
 
 Databasen följer **inte** med tillbaka, och behöver det nästan aldrig: en
 migration lägger till och tar inte bort (se regeln nedan), så den gamla koden

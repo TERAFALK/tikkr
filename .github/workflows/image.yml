@@ -1,0 +1,232 @@
+# Docker-imagen: byggs, provas, skannas och publiceras här, inte på servern
+# (beslutat 2026-12-01).
+#
+# Produktionsservern byggde imagen själv till v1.2.2, och bygget tog slut på
+# minnet: servern svarade inte på flera minuter mitt i en release. Nu hämtar
+# den färdiga images från ghcr.io med ops/release.sh, och behöver varken
+# byggminne eller nyckeln till paketen @terafalk/*.
+#
+# SAMMA IMAGE PROVAS, SKANNAS OCH PUBLICERAS. Allt sker i ett jobb, och det som
+# skickas till ghcr.io är exakt den image starttestet och trivy just godkänt.
+#
+#   PR mot prod, push till prod   bygg, starttest, trivy. Publicerar inget.
+#   tagg v*                       samma, och publicerar under taggens namn
+#   för hand (workflow_dispatch)  samma, och publicerar vald tagg eller gren
+#
+# Två images:
+#
+#   ghcr.io/terafalk/tikkr-app:<version>      Dockerfile-steget "runner"
+#   ghcr.io/terafalk/tikkr-migrate:<version>  byggsteget, kör migrationerna
+#
+# Versionen räknas som ops/release.sh räknar: en tagg heter som sig själv, en
+# gren får sitt namn plus commit (dev-3f2a1c9).
+#
+# Körningen för hand finns för två fall: en äldre tagg som byggdes före den här
+# filen, och en gren som labbet ska hämta i stället för att bygga. Grenarna
+# publiceras inte av sig själva, eftersom labbet bygger sina egna.
+#
+# Flödet driftsätter aldrig något. Det gör människan med ops/release.sh.
+
+name: Image
+
+on:
+  pull_request:
+    branches: [prod]
+  push:
+    branches: [prod]
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Tagg eller gren att bygga och publicera, t.ex. v1.2.2. Tomt ger grenen ovan.
+        required: false
+        default: ""
+
+concurrency:
+  group: image-${{ github.ref }}-${{ inputs.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# packages: write behövs bara för publiceringen, som bara körs på en tagg eller
+# för hand. En PR från en fork får ändå bara läsrätt av GitHub.
+permissions:
+  contents: read
+  packages: write
+
+env:
+  IMAGE_REPO: ghcr.io/terafalk/tikkr
+  TRIVY_IMAGE: aquasec/trivy:0.75.0
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    env:
+      NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+    steps:
+      # Hela historiken, så att en tagg kan prövas mot prod.
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref || github.ref }}
+          fetch-depth: 0
+
+      - name: Versionen
+        id: version
+        env:
+          REF: ${{ inputs.ref || github.ref_name }}
+          PUBLISH: ${{ (github.event_name == 'push' && github.ref_type == 'tag') || github.event_name == 'workflow_dispatch' }}
+        run: |
+          if git rev-parse -q --verify "refs/tags/$REF" >/dev/null \
+            && [ "$(git rev-parse "refs/tags/$REF^{commit}")" = "$(git rev-parse HEAD)" ]; then
+            VERSION="$REF"
+
+            # Samma spärr som release.sh: en tagg utanför prod har aldrig gått
+            # igenom en PR. Den publiceras inte, så den kan inte hämtas.
+            if [ "$PUBLISH" = "true" ] && ! git merge-base --is-ancestor HEAD origin/prod; then
+              echo "$REF ligger inte på prod. Slå ihop dev i prod först och tagga sedan."
+              exit 1
+            fi
+          else
+            SAFE="$(printf '%s' "$REF" | tr -c 'A-Za-z0-9._-' '-')"
+            VERSION="$SAFE-$(git rev-parse --short=7 HEAD)"
+          fi
+
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "publish=$PUBLISH" >> "$GITHUB_OUTPUT"
+          echo "Version: $VERSION, publiceras: $PUBLISH"
+
+      # Hela Dockerfilen, med next build inuti. Fångar det som bara går sönder
+      # i imagen och inte vid en vanlig build: Alpine i stället för Ubuntu,
+      # filer som inte följer med till standalone-katalogen, PDF-bibliotekets
+      # teckensnitt.
+      #
+      # Etiketten kopplar paketet på ghcr.io till repot.
+      - name: Bygg imagerna
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          SOURCE: ${{ github.server_url }}/${{ github.repository }}
+        run: |
+          docker build --target runner --tag tikkr-app:ci \
+            --secret id=npm_token,env=NODE_AUTH_TOKEN \
+            --label "org.opencontainers.image.source=$SOURCE" \
+            --build-arg "TIKKR_VERSION=$VERSION" .
+          docker build --target builder --tag tikkr-migrate:ci \
+            --secret id=npm_token,env=NODE_AUTH_TOKEN \
+            --label "org.opencontainers.image.source=$SOURCE" .
+
+      # Startar imagen mot en riktig databas. Fångar det som bara går sönder i den
+      # färdiga imagen: filer som inte följt med, fel vid start och migrationer som
+      # inte går att köra i containern. Alla värden är påhittade.
+      - name: Starttest
+        run: |
+          URL="postgresql://tikkr:tikkr@start-db:5432/tikkr?schema=public"
+          cat > start.env <<EOF_ENV
+          DATABASE_URL=$URL
+          AUTH_SECRET=starttest-ingen-hemlighet-alls-1234567890
+          AUTH_TRUST_HOST=true
+          APP_URL=http://localhost:3000
+          EOF_ENV
+          sed -i 's/^ *//' start.env
+
+          docker network create start
+          docker run -d --name start-db --network start \
+            -e POSTGRES_USER=tikkr -e POSTGRES_PASSWORD=tikkr -e POSTGRES_DB=tikkr \
+            postgres:17-alpine
+
+          for _ in $(seq 1 30); do
+            docker exec start-db pg_isready -U tikkr -d tikkr -q && break
+            sleep 1
+          done
+          sleep 3
+
+          docker run --rm --network start --env-file start.env \
+            tikkr-migrate:ci sh ./ops/migrate.sh
+
+          docker run -d --name start-app --network start --env-file start.env \
+            -p 3000:3000 tikkr-app:ci
+
+          for _ in $(seq 1 45); do
+            if curl -fsS --max-time 3 http://127.0.0.1:3000/api/health; then
+              echo
+              curl -fsS -o /dev/null --max-time 5 http://127.0.0.1:3000/admin/login
+              echo "Appen svarar."
+              exit 0
+            fi
+            sleep 2
+          done
+
+          docker logs --tail 60 start-app
+          echo "Appen svarar inte på /api/health efter 90 sekunder."
+          exit 1
+
+      # Compose-filerna läses som produktionen läser dem. Ett skrivfel i
+      # docker-compose.prod.yml syns annars först på lanseringskvällen.
+      #
+      # Kontrollen av porten: APP_BIND sätts med flit till 0.0.0.0, och
+      # produktionsfilen ska ändå låsa appen till 127.0.0.1. Docker öppnar
+      # publicerade portar förbi brandväggen.
+      #
+      # Kontrollen av imagen: med IMAGE_REPO satt ska produktionen hämta från
+      # ghcr.io och aldrig kunna bygga.
+      - name: Kontrollera compose-filerna
+        env:
+          POSTGRES_PASSWORD: ci
+          AUTH_SECRET: ci
+          ACME_EMAIL: ci@example.com
+          APP_BIND: 0.0.0.0
+          TIKKR_VERSION: v0.0.0
+        run: |
+          docker compose -f docker-compose.yml config --quiet
+          docker compose -f docker-compose.yml -f docker-compose.prod.yml config --quiet
+
+          BIND="$(docker compose -f docker-compose.yml -f docker-compose.prod.yml \
+            config --format json | jq -r '[.services.app.ports[].host_ip] | join(",")')"
+          echo "Produktionens app-port binder till: $BIND"
+          [ "$BIND" = "127.0.0.1" ]
+
+          LAB="$(env -u IMAGE_REPO docker compose -f docker-compose.yml config --format json | jq -r '.services.app.image')"
+          echo "Labbets image: $LAB"
+          [ "$LAB" = "tikkr-app:v0.0.0" ]
+
+          PROD="$(IMAGE_REPO="$IMAGE_REPO" docker compose -f docker-compose.yml -f docker-compose.prod.yml \
+            config --format json | jq -c '[.services.app.image, .services.migrate.image, .services.app.build, .services.migrate.build]')"
+          echo "Produktionens images: $PROD"
+          [ "$PROD" = "[\"$IMAGE_REPO-app:v0.0.0\",\"$IMAGE_REPO-migrate:v0.0.0\",null,null]" ]
+
+      - name: Kontrollera skripten
+        run: |
+          bash -n scripts/*.sh ops/*.sh ops/hooks/*.sh
+          node ops/verify.mjs
+
+      # Fäller vid KRITISK som har en rättelse. HÖG skrivs ut men fäller inte:
+      # basimagen node:22-alpine får nya fynd mellan våra byggen, och en sådan
+      # ska åtgärdas genom att bygga om, inte stoppa varje PR under tiden.
+      - name: Trivy, hög och kritisk, rapport
+        run: >-
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock
+          "$TRIVY_IMAGE" image --quiet --ignore-unfixed
+          --severity HIGH,CRITICAL --exit-code 0 tikkr-app:ci
+
+      - name: Trivy, kritisk med rättelse, fäller
+        run: >-
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock
+          "$TRIVY_IMAGE" image --quiet --ignore-unfixed
+          --severity CRITICAL --exit-code 1 tikkr-app:ci
+
+      - name: Publicera
+        if: steps.version.outputs.publish == 'true'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ACTOR: ${{ github.actor }}
+        run: |
+          printf '%s' "$TOKEN" | docker login ghcr.io -u "$ACTOR" --password-stdin
+
+          docker tag tikkr-app:ci "$IMAGE_REPO-app:$VERSION"
+          docker tag tikkr-migrate:ci "$IMAGE_REPO-migrate:$VERSION"
+
+          docker push "$IMAGE_REPO-app:$VERSION"
+          docker push "$IMAGE_REPO-migrate:$VERSION"
+
+          echo "Publicerat: $IMAGE_REPO-app:$VERSION och $IMAGE_REPO-migrate:$VERSION"
