@@ -22,6 +22,7 @@ import { LogoMark, WordmarkOnly } from "@/components/ui/Logo";
 import NoticeBanner from "@/components/ui/NoticeBanner";
 import EmployeeAvatar from "@/components/ui/EmployeeAvatar";
 import { formatSignedDuration } from "@/lib/format";
+import { padKeyOf } from "@/lib/kiosk-keys";
 import KioskSettings from "./KioskSettings";
 
 /**
@@ -2582,6 +2583,65 @@ function OrderNumberPad({
     );
   }
 
+  /** Samma sak som den stora knappen under knappsatsen. */
+  function confirm() {
+    if (match) onPick(match);
+    else if (typed) onCreate(typed);
+  }
+
+  // Lyssnaren läggs en gång och läser det senaste värdet härifrån, så att den
+  // inte tas bort och läggs till igen vid varje siffra.
+  const confirmRef = useRef(confirm);
+  confirmRef.current = confirm;
+
+  /*
+    TANGENTBORDET (tillagt 2026-12-01, kundens begäran). På en dator med
+    tangentbord slås numret in med siffertangenterna, Backspace tar bort och
+    Enter gör det den stora knappen gör. Vilka tangenter som räknas står i
+    `kiosk-keys.ts`.
+
+    Lyssnaren finns bara medan knappsatsen visas. Ingen annan vy på skärmen
+    tar emot tangenter, och knapparna ritas likadant som förut.
+
+    En pekskärm utan tangentbord, som stämplingsskärmarna vi säljer, skickar
+    inga sådana tryck alls. Inget fält får fokus, så Androids tangentbord
+    fälls aldrig upp.
+
+    preventDefault på det som hanteras: annars trycker Enter även på knappen
+    som senast klickades med musen, och den siffran läggs till samtidigt som
+    numret bekräftas.
+
+    Står en ruta öppen, som inställningarna under kugghjulet, eller har ett
+    fält fokus, går trycket dit och inte hit.
+  */
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.defaultPrevented) return;
+
+      const key = padKeyOf(event);
+      if (!key) return;
+
+      const target = event.target;
+      if (
+        target instanceof HTMLElement &&
+        (target.isContentEditable ||
+          target.closest("input, textarea, select, dialog"))
+      ) {
+        return;
+      }
+      if (document.querySelector("dialog[open]")) return;
+
+      event.preventDefault();
+
+      if (key.type === "digit") press(key.digit);
+      else if (key.type === "back") setTyped((current) => current.slice(0, -1));
+      else confirmRef.current();
+    }
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
   return (
     /* Den högsta vyn i kiosken, och den som gjorde att skärmen måste skrollas:
        displayen, tolv siffertangenter och tre knappar under dem summerade till
@@ -2704,7 +2764,7 @@ function OrderNumberPad({
           ett nummer två, och utan fast höjd hoppade knappsatsen ovanför den
           vid första siffran. */}
       <button
-        onClick={() => (match ? onPick(match) : typed && onCreate(typed))}
+        onClick={confirm}
         disabled={!match && !typed}
         className={`kiosk-frame-cta kiosk-press mt-2 lg:col-start-2 lg:row-start-5 h-[5.5rem] w-full shrink-0 rounded-xl px-4 py-3.5 text-2xl font-semibold disabled:bg-neutral-200 disabled:text-neutral-400 ${
           match

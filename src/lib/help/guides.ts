@@ -142,7 +142,7 @@ export const GUIDES = [
       },
       {
         title: "Tryck Välj jobb och slå in ordernumret",
-        body: "Numret står på ritningen. Tryck Visa öppna ordrar för att välja i en lista i stället.",
+        body: "Numret står på ritningen. Tryck Visa öppna ordrar för att välja i en lista i stället. Med ett tangentbord går numret att skriva med siffertangenterna, och Enter bekräftar.",
       },
       {
         title: "Välj arbetsmoment",
