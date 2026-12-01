@@ -31,7 +31,7 @@ name: Image
 
 on:
   pull_request:
-    branches: [prod]
+    branches: [prod, dev]  # TILLFÄLLIGT, tas bort före sammanslagning
   push:
     branches: [prod]
     tags: ["v*"]
