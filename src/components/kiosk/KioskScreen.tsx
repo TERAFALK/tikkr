@@ -147,12 +147,15 @@ type ActiveJob = KioskActiveJob;
 /**
  * Nyckeln som skiljer en persons parallella jobb åt.
  *
- * Arbetsmomentet för ordertid — momentet är maskinen, och en maskin kör ett
- * jobb i taget. Det improduktiva momentet för resten: man städar inte två
- * gånger samtidigt.
+ * Ordern OCH arbetsmomentet för ordertid (ändrat 2026-12-01, var bara
+ * momentet): samma moment på två ordrar är två jobb. Det improduktiva momentet
+ * för resten: man städar inte två gånger samtidigt. Samma nyckel som servern
+ * har i clock.ts.
  */
 function jobKey(choice: KioskJobChoice): string {
-  return choice.kind === "ORDER" ? choice.moment.id : choice.indirectMoment.id;
+  return choice.kind === "ORDER"
+    ? `${choice.order.id}:${choice.moment.id}`
+    : choice.indirectMoment.id;
 }
 
 /**
@@ -196,10 +199,13 @@ function onlyIndirect(jobs: ActiveJob[]): boolean {
   );
 }
 
-/** Fälten som pekar ut jobbet vid en utstämpling. */
+/**
+ * Fälten som pekar ut jobbet vid en utstämpling. Ordern följer med sedan
+ * 2026-12-01, eftersom samma moment kan pågå på flera ordrar.
+ */
 function outFields(choice: KioskJobChoice) {
   return choice.kind === "ORDER"
-    ? { momentId: choice.moment.id }
+    ? { orderId: choice.order.id, momentId: choice.moment.id }
     : { indirectMomentId: choice.indirectMoment.id };
 }
 
@@ -1046,8 +1052,9 @@ export default function KioskScreen({
       // faktiskt börjat. Är det samma jobb sköter servern stängningen.
       const left =
         replacing && jobKey(replacing.choice) !== key ? replacing : null;
-      // Ett jobb på samma moment ersätts — maskinen kan bara köra ett i taget,
-      // och servern stänger det gamla. Jobb på andra moment står kvar.
+      // Samma jobb, alltså samma order och moment, ersätts, och servern
+      // stänger det gamla. Allt annat står kvar, också samma moment på en
+      // annan order.
       setActive((current) => {
         const leftKey = left ? jobKey(left.choice) : null;
 
@@ -1103,8 +1110,8 @@ export default function KioskScreen({
    * Stämplar ut från ETT jobb.
    *
    * Jobbet skickas med i stället för att slås upp: personen kan ha flera
-   * igång, och skärmen vet vilket knappen satt på. Momentet följer med till
-   * servern — utan det måste den välja åt oss, och då flaggas posten.
+   * igång, och skärmen vet vilket knappen satt på. Ordern och momentet följer
+   * med till servern — utan dem måste den välja åt oss, och då flaggas posten.
    */
   const punchOut = useCallback(
     (employee: Employee, job: ActiveJob) => {
@@ -1124,7 +1131,7 @@ export default function KioskScreen({
       });
 
       // Bara det här jobbet tas bort. Att radera personens nyckel hade fått
-      // skärmen att visa någon som utstämplad medan maskin två räknar vidare.
+      // skärmen att visa någon som utstämplad medan jobb två räknar vidare.
       setActive((current) => {
         const rest = (current[employee.id] ?? []).filter(
           (entry) => jobKey(entry.choice) !== jobKey(job.choice)
@@ -2106,7 +2113,7 @@ function LetterBar({
  *    avsluta den ena och låta den andra gå vidare.
  *  - BYT JOBB går till ordervalet och stämplar ut det gamla FÖRST NÄR DET NYA
  *    STARTAT. Förr gjorde servern utstämplingen av sig själv vid nästa
- *    instämpling; nu gör den det bara på samma maskin, så bytet måste sägas
+ *    instämpling; nu gör den det bara på samma jobb, så bytet måste sägas
  *    ut. Men det får inte ske vid tryckningen: den som ångrar sig och backar
  *    ur skulle då stå utstämplad utan att ha börjat något nytt.
  *  - LÄGG TILL JOBB går till ordervalet UTAN att stämpla ut. Det är fallet

@@ -199,6 +199,9 @@ export async function POST(request: NextRequest) {
       const closed = await clockOut(session.companyId, {
         ...context,
         employeeId: body.employeeId,
+        // Ordern pekar ut jobbet när samma moment pågår på flera ordrar
+        // (2026-12-01). En skärm som kör en äldre version skickar den inte.
+        orderId: body.orderId,
         momentId: body.momentId,
         indirectMomentId: body.indirectMomentId,
       });
