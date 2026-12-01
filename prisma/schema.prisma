@@ -742,6 +742,17 @@ model TimeEntry {
   @@unique([companyId, clientPunchId])
   // Snabbar upp den vanligaste frågan: "har den här personen en öppen stämpling?"
   @@index([companyId, employeeId, clockOutAt])
+  // Bär "vad pågår i företaget just nu", som varje stämplingsskärm frågar
+  // var femte sekund (api/kiosk/state), och översikten, Stämplingar och den
+  // automatiska utstämplingen. Utan det läste frågan företagets alla
+  // stämplingar för att hitta de få öppna, och blev långsammare för varje
+  // vecka kunden använt systemet (tillagt 2026-12-01).
+  //
+  // Ett vanligt index och inte ett partiellt (WHERE clock_out_at IS NULL):
+  // det senare går inte att uttrycka i schemat med Prisma 6, och CI:s
+  // jämförelse mellan migrationerna och schemat hade fällt det. Postgres
+  // lägger NULL i indexet, så frågan läser ändå bara de öppna raderna.
+  @@index([companyId, clockOutAt])
   @@index([companyId, clockInAt])
   @@index([companyId, orderId])
   @@index([companyId, indirectMomentId])
