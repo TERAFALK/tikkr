@@ -35,6 +35,13 @@ ENV NEXT_TELEMETRY_DISABLED=1
 RUN addgroup --system --gid 1001 nodejs \
  && adduser --system --uid 1001 nextjs
 
+# npm och npx tas bort ur imagen som kör appen (tillagt 2026-12-01). Appen
+# startas med node och migrationerna körs från builder-steget, så ingenting
+# här använder dem. npm som följer med Node bär egna beroenden, och en
+# sårbarhet i dem (cross-spawn, CVE-2026-137199) fällde skanningen fast
+# appen aldrig kör dem. Det som inte finns behöver inte uppdateras.
+RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
+
 COPY --from=builder /app/public ./public
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
