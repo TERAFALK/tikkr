@@ -56,7 +56,8 @@ export interface QueuedPunch {
   /** Skärmens eget id för trycket. Nyckeln som hindrar dubbletter. */
   clientPunchId: string;
   /**
-   * "out" gäller ETT jobb och bär då momentId — en person kan ha flera igång.
+   * "out" gäller ETT jobb och bär då orderId och momentId — en person kan ha
+   * flera igång, också samma moment på flera ordrar (orderId sedan 2026-12-01).
    * "out-all" stämplar ut från allt och behöver inget moment.
    *
    * DB_VERSION höjs inte trots det nya värdet: nyckeln och strukturen är

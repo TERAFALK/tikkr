@@ -154,7 +154,7 @@ export const GUIDES = [
       },
     ],
     notes: [
-      "Stämplar du in på ett nytt jobb med samma arbetsmoment stämplas det förra ut automatiskt. En maskin kör ett jobb i taget.",
+      "Stämplar du in på samma order och arbetsmoment som redan pågår börjar jobbet om. Annat som pågår fortsätter.",
       "Glömda utstämplingar stängs vid ett klockslag som kontoret bestämt och hamnar i granskningen.",
       "Stängdes ditt jobb medan du fortfarande arbetade visar skärmen Stämpla ut nu i sex timmar. Trycket förlänger passet.",
     ],
@@ -163,9 +163,9 @@ export const GUIDES = [
   {
     slug: "tva-maskiner",
     area: "KIOSK",
-    title: "Kör två maskiner samtidigt",
+    title: "Kör flera jobb samtidigt",
     summary:
-      "En anställd kan ha ett pågående jobb per arbetsmoment. Två maskiner i en timme blir två maskintimmar.",
+      "En anställd kan ha flera jobb igång, också samma arbetsmoment på flera ordrar. Varje order får sin tid.",
     keywords: ["parallellt", "samtidigt", "flera jobb", "lägg till jobb", "två jobb"],
     steps: [
       {
@@ -176,7 +176,7 @@ export const GUIDES = [
         body: "Det pågående jobbet fortsätter.",
       },
       {
-        title: "Välj order och ett annat arbetsmoment",
+        title: "Välj order och arbetsmoment",
         body: "Båda jobben står nu som pågående.",
       },
       {
@@ -184,8 +184,8 @@ export const GUIDES = [
       },
     ],
     notes: [
-      "Två jobb på samma arbetsmoment går inte. Det nya ersätter det gamla.",
-      "Båda ordrarna får sin maskintid på underlaget. Tidrapporten räknar däremot den tid personen var på plats, en gång.",
+      "Samma order och arbetsmoment två gånger går inte. Det nya ersätter det gamla.",
+      "Båda ordrarna får sin tid på underlaget. Tidrapporten räknar däremot den tid personen var på plats, en gång.",
     ],
     related: ["stampla-in-och-ut", "tidrapport"],
   },
@@ -471,7 +471,7 @@ export const GUIDES = [
     ],
     notes: [
       "Två stämplingar på samma anställd och arbetsmoment får inte överlappa.",
-      "Två stämplingar samtidigt på olika arbetsmoment går bra, som två maskiner på stämplingsskärmen. Båda ordrarna får sin tid, och tidrapporten räknar tiden en gång.",
+      "Två stämplingar samtidigt går bra, som Lägg till jobb på stämplingsskärmen, också samma arbetsmoment på två ordrar. Båda ordrarna får sin tid, och tidrapporten räknar tiden en gång.",
       "En pågående stämpling går varken att ändra eller ta bort förrän den avslutats.",
       "Ska en persons tid bort helt används raderingen under Inställningar, Dataskydd.",
     ],

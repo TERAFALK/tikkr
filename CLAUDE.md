@@ -131,10 +131,11 @@ Den hålls isär på fyra sätt, och alla fyra ska finnas kvar:
 ### Kärnflöde (kiosk)
 
 En anställd går fram till en touchskärm, trycker på sitt namn, stämplar in/ut,
-väljer order och arbetsmoment (t.ex. "Svetsning"). Stämplar personen in på ett
-nytt jobb **på samma arbetsmoment** stämplas hen automatiskt ut från det förra
-— en maskin kör ett jobb i taget. Stämplar hen in på ett **annat** moment
-läggs det till bredvid, och båda löper parallellt.
+väljer order och arbetsmoment (t.ex. "Svetsning"). Ett jobb är order OCH
+moment. **Byt jobb** stämplar ut det förra när det nya startat. **Lägg till
+jobb** lägger det nya bredvid, och båda löper parallellt, också samma moment
+på en annan order (ändrat 2026-12-01, se regel 2 i § 3). Bara samma order och
+moment en gång till ersätter det som pågår.
 
 **Ingen PIN-kod. Ingen bekräftelseruta.** Ett tryck ska räcka och det ska kännas
 omedelbart (optimistisk UI-uppdatering). Den enda koden på skärmen är den som
@@ -353,7 +354,7 @@ via `company_id`-filtrering i koden.
 ### MVP-omfattning
 
 - Stämplingsskärm (touch): välj namn → stämpla in/ut → välj order → välj moment
-- Automatisk utstämpling vid byte av jobb på samma arbetsmoment
+- Automatisk utstämpling vid byte av jobb
 - Adminpanel: CRUD för anställda, ordrar, moment
 - Rapporter med export till Excel (ev. PDF)
 - Multi-tenant: ett företag = en isolerad arbetsyta, samma kodbas
@@ -536,27 +537,34 @@ shop_prices       — död, ersatt av shop_products.price_ore (se § 3.4)
    inte tvingas leva med "Städnign" i listan för alltid. Samma avvägning som
    för stationer utan planer, se regel 8. Knappen visas bara när räknaren står
    på noll, och åtgärden räknar om själv innan den raderar.
-2. **En anställd kan ha flera pågående stämplingar — en per arbetsmoment.**
-   (Ändrat 2026-09-23. Tidigare gällde högst en stämpling alls.)
+2. **En anställd kan ha flera pågående stämplingar — en per JOBB, och ett jobb
+   är order OCH arbetsmoment.** (Ändrat 2026-12-01, produktägarens beslut.
+   2026-09-23 till 2026-12-01 gällde en per arbetsmoment, och före det högst
+   en stämpling alls.)
 
-   Skälet: en operatör kör ibland två maskiner samtidigt. Går två maskiner en
-   timme är det två maskintimmar, och båda ordrarna ska betala sin. Timkostnaden
-   sitter på arbetsmomentet, och **momentet är maskinen** — därför är det
-   momentet och inte personen som får ha ett jobb i taget.
+   **Ett moment är ett moment, inte en maskin.** En anställd kan göra samma
+   moment på flera ordrar samtidigt, och båda ordrarna ska betala sin tid.
+   Regeln från 2026-09-23 byggde på att momentet var maskinen, och Lägg till
+   jobb på samma moment stämplade därför ut det första jobbet utan att någon
+   bett om det, och utan något besked. Pilotkunden hittade felet i v1.2.1.
+   Maskinerna är stationerna i planeringen (regel 8), och de rör inte
+   stämplingen.
 
-   Skyddet mot dubbelfakturering försvann inte, det smalnade av: aldrig två
-   öppna stämplingar på samma maskin. Den garantin ligger i `clockIn`, och
+   Skyddet mot dubbelfakturering ligger kvar för samma jobb: aldrig två öppna
+   stämplingar på samma order och moment. Den garantin ligger i `clockIn`, och
    `assertNoOverlap` vaktar samma sak för tider som skrivs in för hand.
 
-   Konsekvens: en utstämpling måste peka ut VILKET jobb den gäller. Gör den
-   inte det, och flera jobb pågår, stängs det senast påbörjade och posten
-   flaggas för granskning — aldrig ett felsvar, eftersom offline-kön kastar
-   tryck som får 4xx och arbetstid då går förlorad.
+   Konsekvens: en utstämpling måste peka ut VILKET jobb den gäller, med order
+   och moment. Gör den inte det, och flera jobb pågår, stängs det senast
+   påbörjade och posten flaggas för granskning — aldrig ett felsvar, eftersom
+   offline-kön kastar tryck som får 4xx och arbetstid då går förlorad. Samma
+   sak gäller ett tryck med moment men utan order, som en skärm med den
+   förra versionen skickar tills den laddats om.
 
    **Ett köat tryck avvisas inte för att världen hunnit ändras** (tillagt
    2026-10-05). En order som stängts medan trycket låg i kön stoppar det
    inte; det registreras och flaggas. Ett tryck som kommer fram efter en
-   senare stämpling på samma moment blir ett avslutat pass fram till nästa
+   senare stämpling på samma jobb blir ett avslutat pass fram till nästa
    början, i stället för ett öppet jobb som överlappar. Kön tar bara bort ett
    tryck när servern själv svarat 400 eller 409 med ett besked — 401 och
    proxyns felsidor behåller det.
@@ -590,8 +598,8 @@ shop_prices       — död, ersatt av shop_products.price_ore (se § 3.4)
    arbetade hela tiden. Se `extendAutoClosed` i `clock.ts`.
 
 4. **Självkostnaden är personens sats PLUS momentets** (bestämt 2026-09-25).
-   Momentet är maskinen, `employees.cost_rate_ore` är människan, och en
-   verkstad betalar för båda samtidigt. Svetsar Anna, som kostar 350 kr i
+   Momentets sats är maskinens eller arbetets, `employees.cost_rate_ore` är
+   människans, och en verkstad betalar för båda samtidigt. Svetsar Anna, som kostar 350 kr i
    timmen, vid en fräs som kostar 500, är raden 850 kr per timme.
 
    Båda satserna **kopieras till stämplingen** och läses aldrig upp i
@@ -985,8 +993,8 @@ shop_prices       — död, ersatt av shop_products.price_ore (se § 3.4)
    kan flytta en stämplad timme vore ett fakturafel.
 
    **En station gör ETT arbetsmoment; ett arbetsmoment kan finnas på flera
-   stationer.** Momentet är maskinen (regel 2), men en verkstad har ofta två
-   fräsar. Villkoret `block.momentId === station.momentId` kan inte uttryckas i
+   stationer.** Stationen är maskinen och momentet arbetet, och en verkstad
+   har ofta två fräsar. Villkoret `block.momentId === station.momentId` kan inte uttryckas i
    databasen (`db push` saknar CHECK) och vaktas i `planning.ts`, som är enda
    vägen in — samma konstruktion som `clock.ts` har för `kind`.
 
@@ -1520,13 +1528,13 @@ bort helt finns fortfarande GDPR-raderingen i inställningarna.
 
 **Ett dubbeljobb läggs in för hand i ett steg** (beslutat 2026-11-23,
 pilotkundens begäran). Ny stämpling har Lägg till samtidig stämpling, som gör
-det Lägg till jobb gör på stämplingsskärmen: samma person, ett annat
-arbetsmoment och egna tider, eftersom jobben på skärmen stämplas ut var för
+det Lägg till jobb gör på stämplingsskärmen: samma person, ett annat jobb
+och egna tider, eftersom jobben på skärmen stämplas ut var för
 sig. Tiderna fylls i från första raden. Allt sparas eller ingenting
 (`createManualEntries` i `clock.ts`). **Varje rad väljer ordertid eller
 improduktiv tid** (ändrat 2026-11-23, produktägarens val), som skärmen, där
-Lägg till jobb tar vilket jobb som helst. Bara samma moment två gånger
-samtidigt stoppas. Improduktiv tid når aldrig fakturan, även bredvid en order.
+Lägg till jobb tar vilket jobb som helst. Bara samma order och moment två
+gånger samtidigt stoppas (ändrat 2026-12-01, var samma moment). Improduktiv tid når aldrig fakturan, även bredvid en order.
 
 **Improduktiv tid går att lägga in för hand** (ändrat 2026-10-13). Ny
 stämpling lade bara in ordertid, med skälet att glömd improduktiv tid hellre

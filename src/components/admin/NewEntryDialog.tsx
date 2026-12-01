@@ -40,7 +40,7 @@ interface Option {
  *
  * DUBBELJOBB I ETT STEG (tillagt 2026-11-23, pilotkundens begäran). Lägg till
  * samtidig stämpling gör det Lägg till jobb gör på stämplingsskärmen: ett jobb
- * till, på ett annat arbetsmoment, för samma person. Varje rad har egna tider,
+ * till, på en annan order eller ett annat arbetsmoment, för samma person. Varje rad har egna tider,
  * eftersom jobben på skärmen stämplas ut var för sig, men tiderna fylls i från
  * den första raden när raden läggs till. Allt sparas i ett svep, eller
  * ingenting, se createManualEntries.
@@ -48,8 +48,8 @@ interface Option {
  * VARJE RAD VÄLJER SIN SORT (ändrat 2026-11-23, produktägarens val). De
  * tillagda raderna var bara ordertid, så ett dubbeljobb gick att lägga in med
  * improduktiv tid först men inte sist. Stämplingsskärmen gör ingen sådan
- * skillnad: Lägg till jobb tar vilket jobb som helst, och bara samma moment
- * två gånger samtidigt stoppas.
+ * skillnad: Lägg till jobb tar vilket jobb som helst, och bara samma order
+ * och moment två gånger samtidigt stoppas (ändrat 2026-12-01).
  *
  * Fälten bär radens plats i namnet (`extra-0-kind` och så vidare), eftersom
  * raderna har olika fält beroende på sort. Med samma namn på varje rad och
