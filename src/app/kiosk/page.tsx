@@ -47,6 +47,7 @@ function toJobChoice(entry: {
 }
 import KioskScreen from "@/components/kiosk/KioskScreen";
 import PairingForm from "@/components/kiosk/PairingForm";
+import { kioskEmployeeFilter } from "@/lib/kiosk-employees";
 
 // Kioskvyn. Hämtar allt skärmen behöver i ett svep och lämnar över till
 // komponenten som sköter tryckningarna.
@@ -90,6 +91,10 @@ export default async function KioskPage() {
   // avgör bara vad som syns.
   const payroll = await hasModule(session.companyId, "PAYROLL");
 
+  // Vilka anställda just den här skärmen visar. Alla, om ingen valts under
+  // Inställningar, Stämplingsskärmar. Se kiosk-employees.ts.
+  const employeeFilter = await kioskEmployeeFilter(db, session.deviceId);
+
   // Hur långt bakåt ett "senaste jobb" får hämtas. Fyller två syften: ett
   // jobb från i våras är inget vettigt förslag att fortsätta på, och fönstret
   // håller frågan liten — Prismas `distinct` sorterar bort dubbletterna efter
@@ -112,7 +117,7 @@ export default async function KioskPage() {
     openBreaks,
   ] = await Promise.all([
     db.employee.findMany({
-      where: { active: true },
+      where: employeeFilter,
       orderBy: { name: "asc" },
       // photoMimeType i stallet for photoData: skarmen behover bara veta OM ett
       // portratt finns. Bilderna hamtas var for sig och mellanlagras av
@@ -319,6 +324,7 @@ export default async function KioskPage() {
     <KioskScreen
       companyName={session.companyName}
       deviceName={session.deviceName}
+      timeZone={company?.timezone ?? "Europe/Stockholm"}
       employees={employees.map((employee) => ({
         id: employee.id,
         name: employee.name,

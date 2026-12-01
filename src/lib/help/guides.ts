@@ -121,6 +121,7 @@ export const GUIDES = [
       "Varje skärm tar en licens. Antalet licenser ändras under Inställningar, Prenumeration.",
       "Byts enheten ut, eller har webbläsarens data rensats, tryck Koppla om och knappa in den nya koden.",
       "Byter systemet adress måste varje skärm kopplas om.",
+      "Under Anställda väljs vilka som syns på skärmen. Med Alla anställda syns också de som läggs upp senare.",
     ],
     related: ["stampla-in-och-ut", "prenumeration"],
   },
@@ -142,7 +143,7 @@ export const GUIDES = [
       },
       {
         title: "Tryck Välj jobb och slå in ordernumret",
-        body: "Numret står på ritningen. Tryck Visa öppna ordrar för att välja i en lista i stället.",
+        body: "Numret står på ritningen. Tryck Visa öppna ordrar för att välja i en lista i stället, där bokstäverna väljer kund. Med ett tangentbord går numret att skriva med siffertangenterna, och Enter bekräftar.",
       },
       {
         title: "Välj arbetsmoment",
@@ -154,7 +155,7 @@ export const GUIDES = [
       },
     ],
     notes: [
-      "Stämplar du in på ett nytt jobb med samma arbetsmoment stämplas det förra ut automatiskt. En maskin kör ett jobb i taget.",
+      "Stämplar du in på samma order och arbetsmoment som redan pågår börjar jobbet om. Annat som pågår fortsätter.",
       "Glömda utstämplingar stängs vid ett klockslag som kontoret bestämt och hamnar i granskningen.",
       "Stängdes ditt jobb medan du fortfarande arbetade visar skärmen Stämpla ut nu i sex timmar. Trycket förlänger passet.",
     ],
@@ -163,9 +164,9 @@ export const GUIDES = [
   {
     slug: "tva-maskiner",
     area: "KIOSK",
-    title: "Kör två maskiner samtidigt",
+    title: "Kör flera jobb samtidigt",
     summary:
-      "En anställd kan ha ett pågående jobb per arbetsmoment. Två maskiner i en timme blir två maskintimmar.",
+      "En anställd kan ha flera jobb igång, också samma arbetsmoment på flera ordrar. Varje order får sin tid.",
     keywords: ["parallellt", "samtidigt", "flera jobb", "lägg till jobb", "två jobb"],
     steps: [
       {
@@ -176,7 +177,7 @@ export const GUIDES = [
         body: "Det pågående jobbet fortsätter.",
       },
       {
-        title: "Välj order och ett annat arbetsmoment",
+        title: "Välj order och arbetsmoment",
         body: "Båda jobben står nu som pågående.",
       },
       {
@@ -184,8 +185,8 @@ export const GUIDES = [
       },
     ],
     notes: [
-      "Två jobb på samma arbetsmoment går inte. Det nya ersätter det gamla.",
-      "Båda ordrarna får sin maskintid på underlaget. Tidrapporten räknar däremot den tid personen var på plats, en gång.",
+      "Samma order och arbetsmoment två gånger går inte. Det nya ersätter det gamla.",
+      "Båda ordrarna får sin tid på underlaget. Tidrapporten räknar däremot den tid personen var på plats, en gång.",
     ],
     related: ["stampla-in-och-ut", "tidrapport"],
   },
@@ -413,43 +414,6 @@ export const GUIDES = [
     ],
     related: ["ordrar", "underlag"],
   },
-  {
-    slug: "integrationer",
-    area: "REGISTERS",
-    title: "Integrationer",
-    summary:
-      "Kunder och ordrar från affärssystemet förs in i Tikkr och kopplas till de kunder och ordrar som redan finns. Visma Administration ansluts med Tikkr Gateway, som installeras på servern där systemet finns.",
-    keywords: ["visma", "integration", "gateway", "synk", "koppla", "import", "affärssystem", "spcs"],
-    steps: [
-      {
-        title: "Öppna Inställningar, Integrationer och tryck Lägg till vid Visma Administration",
-      },
-      {
-        title: "Tryck Ny registreringstoken under Anslutning",
-        body: "Token gäller en gång, i ett dygn.",
-      },
-      {
-        title: "Installera Tikkr Gateway på servern där Visma Administration finns",
-        body: "Ladda ner Tikkr Gateway under Anslutning och klistra in token när installationen frågar efter den.",
-      },
-      {
-        title: "Välj företag i Visma under Inställningar",
-        body: "Valen visas när gatewayen hört av sig.",
-      },
-      {
-        title: "Gå igenom inkorgen under Kopplingar",
-        body: "Koppla till befintlig, Skapa ny eller Ignorera.",
-      },
-    ],
-    notes: [
-      "En kund med samma organisationsnummer som en kund i Tikkr kopplas automatiskt. Liknande namn, e-post och telefon blir bara förslag.",
-      "Affärssystemet skriver över namn, nummer, adress och kontaktuppgifter på kopplade kunder. Påslag, rabatt och anteckningar ändras aldrig.",
-      "Bara öppna ordrar förs in. En order som avslutas i affärssystemet står kvar som öppen i Tikkr tills den stängs här.",
-      "Visma Administration kräver licensen Visma Integration för att gatewayen ska kunna läsa systemet.",
-      "Är behörighetskontroll aktiverad i Visma Administration anges en användare på servern med tikkr-gateway set-credential.",
-    ],
-    related: ["kunder", "ordrar"],
-  },
 
   /* ---------------------------------------------------------------------- */
   /* Granskning och underlag                                                 */
@@ -508,7 +472,7 @@ export const GUIDES = [
     ],
     notes: [
       "Två stämplingar på samma anställd och arbetsmoment får inte överlappa.",
-      "Två stämplingar samtidigt på olika arbetsmoment går bra, som två maskiner på stämplingsskärmen. Båda ordrarna får sin tid, och tidrapporten räknar tiden en gång.",
+      "Två stämplingar samtidigt går bra, som Lägg till jobb på stämplingsskärmen, också samma arbetsmoment på två ordrar. Båda ordrarna får sin tid, och tidrapporten räknar tiden en gång.",
       "En pågående stämpling går varken att ändra eller ta bort förrän den avslutats.",
       "Ska en persons tid bort helt används raderingen under Inställningar, Dataskydd.",
     ],

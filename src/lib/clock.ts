@@ -19,21 +19,21 @@ import { formatTime } from "./format";
  * Reglerna som avgör om kundens fakturaunderlag stämmer. Allt här är avsiktligt
  * fritt från webb och skärm — det är ren logik som går att testa i detalj.
  *
- * Grundregel: en anställd kan ha högst en öppen stämpling PER ARBETSMOMENT.
- * Stämplar någon in på ett moment hen redan är inne på stängs den förra
- * automatiskt, i samma ögonblick. Stämplar hen in på ett ANNAT moment läggs
- * det till bredvid, och båda löper parallellt.
+ * Grundregel: en anställd kan ha högst en öppen stämpling PER JOBB, och ett
+ * jobb är ORDER OCH ARBETSMOMENT (ändrat 2026-12-01, produktägarens beslut).
+ * Stämplar någon in på ett jobb hen redan är inne på stängs det förra
+ * automatiskt, i samma ögonblick. Allt annat läggs till bredvid och löper
+ * parallellt, också samma moment på en annan order.
  *
- * Det är ett medvetet avsteg från den tidigare regeln "högst en öppen
- * stämpling alls". Skälet: en operatör kör ibland två maskiner samtidigt. Går
- * två maskiner en timme är det två maskintimmar, och båda ordrarna ska betala
- * sin — Tikkrs timkostnad sitter på arbetsmomentet, och momentet ÄR maskinen.
- * Att dela timmen på hälften hade gett fel maskinkostnad på båda ordrarna.
+ * Till 2026-12-01 var nyckeln bara momentet, med skälet att momentet var
+ * maskinen. Det är det inte: ett moment är ett moment, och en anställd kan
+ * göra samma moment på flera ordrar samtidigt. Lägg till jobb på samma moment
+ * stämplade därför ut det första jobbet utan att någon bett om det.
+ * Stationerna i planeringen är maskinerna, och de rör inte stämplingen.
  *
- * Skyddet mot dubbelfakturering försvann inte, det smalnade av: aldrig två
- * öppna stämplingar på samma maskin. Den garantin ligger fortfarande i
- * clockIn, och assertNoOverlap vaktar samma sak för tider som skrivs in för
- * hand.
+ * Skyddet mot dubbelfakturering ligger kvar för samma jobb: aldrig två öppna
+ * stämplingar på samma order och moment. Den garantin ligger i clockIn, och
+ * assertNoOverlap vaktar samma sak för tider som skrivs in för hand.
  *
  * Databasen kan inte uttrycka regeln själv — prisma db push saknar partiella
  * unika index — så den vaktas här, och clock.ts är enda vägen in.
@@ -208,13 +208,13 @@ export async function getOpenEntryForMoment(
 /**
  * Stämplar in på ett jobb.
  *
- * Pågår redan ett jobb på SAMMA arbetsmoment stängs det automatiskt först —
- * en maskin kan bara köra ett jobb i taget. Pågår jobb på andra moment lämnas
- * de i fred och löper vidare parallellt.
+ * Pågår redan SAMMA jobb, alltså samma order och arbetsmoment, stängs det
+ * automatiskt först. Allt annat som pågår lämnas i fred och löper vidare
+ * parallellt, också samma moment på en annan order (ändrat 2026-12-01).
  *
  * Allt sker i en transaktion: antingen stängs det gamla OCH öppnas det nya,
  * eller så händer ingenting. Utan det skulle ett avbrott mitt i kunna lämna
- * någon med två öppna stämplingar på samma maskin.
+ * någon med två öppna stämplingar på samma jobb.
  *
  * ETT KÖAT TRYCK AVVISAS INTE FÖR ATT VÄRLDEN HUNNIT ÄNDRAS (2026-10-05).
  * Trycket gjordes när ordern var öppen och ingen annan stämpling fanns. Kommer
@@ -260,11 +260,11 @@ export async function clockIn(
   await endOpenBreak(db, input.employeeId, at, skewNote);
 
   return db.$transaction(async (tx) => {
-    // EN INSTÄMPLING PER PERSON OCH MASKIN ÅT GÅNGEN.
+    // EN INSTÄMPLING PER PERSON OCH JOBB ÅT GÅNGEN.
     //
-    // Två skärmar som tar emot samma persons tryck på samma moment i samma
+    // Två skärmar som tar emot samma persons tryck på samma jobb i samma
     // ögonblick läste båda "inget pågår" och skapade varsin öppen post — två
-    // öppna stämplingar på en maskin, alltså samma timme fakturerad två gånger.
+    // öppna stämplingar på ett jobb, alltså samma timme fakturerad två gånger.
     // Låset gör att den andra väntar tills den första är klar, och då ser den
     // första postens jobb och stänger det som vanligt.
     //
@@ -297,7 +297,7 @@ export async function clockIn(
       clientPunchId: input.clientPunchId ?? null,
     };
 
-    // ETT SENT TRYCK. Finns det redan en stämpling på samma moment som
+    // ETT SENT TRYCK. Finns det redan en stämpling på samma jobb som
     // började EFTER trycket, har personen hunnit stämpla vidare någon annan
     // stans medan det här låg i kön. Trycket registreras då som ett avslutat
     // pass fram till nästa början, i stället för som ett pågående jobb som
@@ -324,11 +324,11 @@ export async function clockIn(
           select: { id: true },
         });
 
-        // Tiden täcks redan av en annan stämpling på samma maskin. Att lägga
+        // Tiden täcks redan av en annan stämpling på samma jobb. Att lägga
         // en till vore samma timme två gånger; trycket kan inte placeras.
         if (covering) {
           throw new ClockError(
-            "Trycket kom fram efter andra stämplingar på samma arbetsmoment " +
+            "Trycket kom fram efter andra stämplingar på samma order och arbetsmoment " +
               "och krockar med dem. Lägg in tiden för hand under Stämplingar."
           );
         }
@@ -346,8 +346,8 @@ export async function clockIn(
       }
     }
 
-    // Bara samma moment. Ett pågående jobb på en ANNAN maskin ska stå kvar —
-    // det är hela poängen med att kunna köra två.
+    // Bara samma jobb, alltså samma order OCH moment. Allt annat som pågår
+    // står kvar, också samma moment på en annan order.
     const open = await tx.timeEntry.findFirst({
       where: {
         employeeId: input.employeeId,
@@ -370,9 +370,9 @@ export async function clockIn(
       }
 
       // `source` rörs inte: den beskriver hur posten SKAPADES, inte hur den
-      // stängdes. Här stängdes den av att den anställde själv började ett nytt
-      // jobb på samma maskin — en helt normal utstämpling som admin inte
-      // behöver titta på.
+      // stängdes. Här stängdes den av att den anställde själv stämplade in på
+      // samma jobb igen — en helt normal utstämpling som admin inte behöver
+      // titta på.
       autoClosed = await tx.timeEntry.update({
         where: { id: open.id },
         data: { clockOutAt: at },
@@ -479,6 +479,12 @@ export async function clockOut(
   companyId: string,
   input: PunchContext & {
     employeeId: string;
+    /**
+     * Ordern, när det är ordertid som ska stängas. Skickas av skärmen sedan
+     * 2026-12-01, när samma moment fick pågå på flera ordrar. Tryck från en
+     * äldre skärm saknar den, se nedan.
+     */
+    orderId?: string;
     /** Arbetsmomentet, när det är ordertid som ska stängas. */
     momentId?: string;
     /** Det improduktiva momentet, när det är sådan tid som ska stängas. */
@@ -511,17 +517,28 @@ export async function clockOut(
 
   const wanted = input.momentId ?? input.indirectMomentId;
 
+  // Pekade trycket ut momentet men inte ordern, och momentet pågår på flera
+  // ordrar, är det tvetydigt på samma sätt som ett tryck utan moment. Så ser
+  // tryck ut från en skärm som kör versionen före 2026-12-01.
+  let ambiguousOrders = 0;
+
   if (wanted) {
-    const onJob = open.find((entry) =>
+    // `open` har det senast påbörjade först, så utan order är det det som
+    // stängs.
+    const onJob = open.filter((entry) =>
       input.momentId
-        ? entry.momentId === input.momentId
+        ? entry.momentId === input.momentId &&
+          (!input.orderId || entry.orderId === input.orderId)
         : entry.indirectMomentId === input.indirectMomentId
     );
     // Redan utstämplad från just det jobbet. Antingen av personen själv —
     // då ingen effekt och inget fel — eller av den automatiska
     // utstämplingen medan personen fortfarande jobbade. Se extendAutoClosed.
-    if (!onJob) return extendAutoClosed(companyId, input, at);
-    target = onJob;
+    if (onJob.length === 0) return extendAutoClosed(companyId, input, at);
+    target = onJob[0];
+    if (input.momentId && !input.orderId && onJob.length > 1) {
+      ambiguousOrders = onJob.length;
+    }
   } else {
     target = open[0];
     ambiguous = open.length > 1;
@@ -547,6 +564,14 @@ export async function clockOut(
       `Utstämplingen angav inte vilket jobb den gällde, och ${open.length} ` +
         `jobb pågick. Det senast påbörjade stängdes. Kontrollera vilket ` +
         `som faktiskt avslutades innan fakturering.`
+    );
+  }
+
+  if (ambiguousOrders > 0) {
+    notes.push(
+      `Utstämplingen angav inte vilken order den gällde, och momentet ` +
+        `pågick på ${ambiguousOrders} ordrar. Det senast påbörjade stängdes. ` +
+        `Kontrollera vilket som faktiskt avslutades innan fakturering.`
     );
   }
 
@@ -616,6 +641,7 @@ async function extendAutoClosed(
   companyId: string,
   input: PunchContext & {
     employeeId: string;
+    orderId?: string;
     momentId?: string;
     indirectMomentId?: string;
   },
@@ -623,8 +649,13 @@ async function extendAutoClosed(
 ): Promise<TimeEntry | null> {
   const db = forCompany(companyId);
 
+  // Ordern följer med när skärmen skickar den, så att övertiden hamnar på
+  // rätt jobb när samma moment kördes på flera ordrar.
   const job = input.momentId
-    ? { momentId: input.momentId }
+    ? {
+        momentId: input.momentId,
+        ...(input.orderId ? { orderId: input.orderId } : {}),
+      }
     : { indirectMomentId: input.indirectMomentId };
 
   const candidate = await db.timeEntry.findFirst({
@@ -643,7 +674,7 @@ async function extendAutoClosed(
 
   if (!candidate) return null;
 
-  // Har något startats på samma maskin efter passet gäller trycket inte det.
+  // Har något startats på samma jobb efter passet gäller trycket inte det.
   const later = await db.timeEntry.findFirst({
     where: {
       employeeId: input.employeeId,
@@ -992,11 +1023,11 @@ export async function createManualEntry(
  *
  * Vägen för ett DUBBELJOBB i panelen, samma sak som Lägg till jobb på
  * stämplingsskärmen: ett jobb och ett eller flera som löpte samtidigt, på
- * andra moment och med egna tider, ordertid eller improduktiv tid. Pilotkunden ville lägga in dem som
+ * andra jobb och med egna tider, ordertid eller improduktiv tid. Pilotkunden ville lägga in dem som
  * på skärmen och inte en i taget.
  *
  * Varje post prövas som en ensam post, och dessutom mot de andra i samma
- * inlägg: två på samma moment får inte överlappa varandra heller. Faller en
+ * inlägg: två på samma order och moment får inte överlappa varandra heller. Faller en
  * sparas ingen, eftersom ett halvt inlagt dubbeljobb är en lista som ser
  * färdig ut men saknar en order.
  */
@@ -1031,7 +1062,7 @@ export async function createManualEntries(
         throw new ClockError(
           input.kind === "INDIRECT"
             ? "Två pass på samma improduktiva moment kan inte ligga samtidigt. Välj ett annat moment."
-            : "Två stämplingar på samma arbetsmoment kan inte ligga samtidigt. Välj ett annat arbetsmoment."
+            : "Två stämplingar på samma order och arbetsmoment kan inte ligga samtidigt. Välj en annan order eller ett annat arbetsmoment."
         );
       }
     }
@@ -1225,7 +1256,7 @@ function startOfMinute(value: Date): Date {
  * FORMULÄRET VISAR HELA MINUTER, STÄMPLINGEN BÄR SEKUNDER.
  *
  * En stämpling sätts när någon trycker, alltså 13:23:45. Ändra-rutan visar
- * 13:23 och skickar tillbaka 13:23:00. Byter man jobb på samma moment stängs
+ * 13:23 och skickar tillbaka 13:23:00. Stämplar man in på samma jobb igen stängs
  * det förra passet i exakt samma ögonblick som nästa börjar, så den som öppnade
  * det senare passet och rättade sluttiden flyttade samtidigt starten 45
  * sekunder bakåt — in i det förra passet. Kontrollen nedan sa "överlappar",
@@ -1279,15 +1310,16 @@ async function snapStartToPreviousEnd(
 }
 
 /**
- * Vägrar om tiden krockar med en annan stämpling på SAMMA ARBETSMOMENT.
+ * Vägrar om tiden krockar med en annan stämpling på SAMMA JOBB, alltså samma
+ * order och arbetsmoment (ändrat 2026-12-01, var samma arbetsmoment).
  *
- * Detta är den regel som skyddar fakturaunderlaget. Den prövar momentet och
- * inte bara personen, eftersom en operatör kan köra två maskiner samtidigt —
- * se grundregeln överst i filen. Två jobb på olika moment får därför överlappa;
- * två jobb på samma moment får det aldrig, för då skulle en och samma maskin
- * fakturera samma timme till två kunder.
+ * Detta är den regel som skyddar fakturaunderlaget. Den prövar jobbet och inte
+ * bara personen, eftersom en anställd kan ha flera jobb igång samtidigt — se
+ * grundregeln överst i filen. Två olika jobb får därför överlappa, också samma
+ * moment på två ordrar; samma jobb får det aldrig, för då skulle samma timme
+ * faktureras två gånger.
  *
- * Kioskflödet kan inte skapa överlapp på samma moment — clockIn stänger det
+ * Kioskflödet kan inte skapa överlapp på samma jobb — clockIn stänger det
  * pågående. Men en admin som skriver in tider för hand kan, och gör det lätt
  * när hen minns fel.
  */
@@ -1335,7 +1367,7 @@ async function assertNoOverlap(
   throw new ClockError(
     `Tiden överlappar personens egen stämpling på ${label.text}${pending}. ` +
       (label.billable
-        ? "Samma person kan inte ha två jobb på samma arbetsmoment samtidigt."
+        ? "Samma person kan inte ha två stämplingar på samma order och arbetsmoment samtidigt."
         : "Samma person kan inte ha två pass på samma improduktiva moment samtidigt.")
   );
 }
@@ -1450,21 +1482,21 @@ function jobFields(job: JobRef) {
 /**
  * Nyckeln som skiljer en persons parallella jobb åt.
  *
- * För ordertid är det arbetsmomentet — momentet är maskinen, och en maskin kör
- * ett jobb i taget. För improduktiv tid är det det improduktiva momentet: man
- * städar inte två gånger samtidigt.
+ * För ordertid är det ORDERN OCH ARBETSMOMENTET (ändrat 2026-12-01, var bara
+ * momentet). Samma moment på två ordrar är två jobb. För improduktiv tid är
+ * det det improduktiva momentet: man städar inte två gånger samtidigt.
  */
+function jobKey(job: JobRef) {
+  return job.kind === "ORDER"
+    ? { orderId: job.orderId, momentId: job.momentId }
+    : { indirectMomentId: job.indirectMomentId };
+}
+
 /** Samma nyckel som text, för låset i clockIn. */
 function jobKeyId(job: JobRef): string {
   return job.kind === "ORDER"
-    ? `moment:${job.momentId}`
+    ? `order:${job.orderId}:moment:${job.momentId}`
     : `indirect:${job.indirectMomentId}`;
-}
-
-function jobKey(job: JobRef) {
-  return job.kind === "ORDER"
-    ? { momentId: job.momentId }
-    : { indirectMomentId: job.indirectMomentId };
 }
 
 /** Prismas felkod för brott mot en unik-regel. */

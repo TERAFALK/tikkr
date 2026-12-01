@@ -11,7 +11,6 @@ import {
   IconDevice,
   IconHistory,
   IconMoment,
-  IconPackage,
   IconPeople,
   IconReport,
   IconShield,
@@ -163,18 +162,6 @@ const sections: SettingsSection[] = [
         label: "Arbetstidsförkortning",
         description: "ATF enligt kollektivavtal",
         icon: IconReport,
-      },
-    ],
-  },
-  {
-    // Externa system kunden ansluter Tikkr till. CLAUDE.md § 3.5.
-    label: "Kopplingar",
-    pages: [
-      {
-        href: "/admin/installningar/integrationer",
-        label: "Integrationer",
-        description: "Kunder och ordrar från affärssystem",
-        icon: IconPackage,
       },
     ],
   },
