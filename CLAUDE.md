@@ -160,6 +160,14 @@ ordrar får höga nummer, och det är dem folk stämplar på. Sorteringen sker i
 koden och inte i databasen, eftersom numret är en textsträng — som text kommer
 "99" efter "426". Nummer som inte är tal hamnar sist, i bokstavsordning.
 
+**Rutnätet med öppna ordrar har en bokstavsrad efter KUNDEN** (beslutat
+2026-12-01, kundens begäran). Order 1234 hos Kalles Mekaniska ligger under K.
+Den som letar sin order vet vilken kund den gäller, och numren börjar alla på
+samma siffror. Raden visas över tolv ordrar, samma gräns som kundvalet för
+snabbjobb, och har bara de bokstäver som någon kund i listan börjar på, som
+alla bokstavsrader på skärmen. Ordrar utan kund ligger under **Utan kund**,
+sist i raden. Inom en bokstav står det högsta numret först, som förut.
+
 **Snabbjobb nås från båda hållen** (ändrat 2026-10-07): knappen i ordervyn och
 en egen knapp under knappsatsen. Vägen fanns redan via ett okänt nummer, men
 den som inte HAR ett nummer såg ingen väg alls, och knappsatsen är första vyn
