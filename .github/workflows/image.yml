@@ -160,21 +160,6 @@ jobs:
           echo "Appen svarar inte på /api/health efter 90 sekunder."
           exit 1
 
-      # Fäller vid KRITISK som har en rättelse. HÖG skrivs ut men fäller inte:
-      # basimagen node:22-alpine får nya fynd mellan våra byggen, och en sådan
-      # ska åtgärdas genom att bygga om, inte stoppa varje PR under tiden.
-      - name: Trivy, hög och kritisk, rapport
-        run: >-
-          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock
-          "$TRIVY_IMAGE" image --quiet --ignore-unfixed
-          --severity HIGH,CRITICAL --exit-code 0 tikkr-app:ci
-
-      - name: Trivy, kritisk med rättelse, fäller
-        run: >-
-          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock
-          "$TRIVY_IMAGE" image --quiet --ignore-unfixed
-          --severity CRITICAL --exit-code 1 tikkr-app:ci
-
       # Compose-filerna läses som produktionen läser dem. Ett skrivfel i
       # docker-compose.prod.yml syns annars först på lanseringskvällen.
       #
@@ -213,6 +198,21 @@ jobs:
         run: |
           bash -n scripts/*.sh ops/*.sh ops/hooks/*.sh
           node ops/verify.mjs
+
+      # Fäller vid KRITISK som har en rättelse. HÖG skrivs ut men fäller inte:
+      # basimagen node:22-alpine får nya fynd mellan våra byggen, och en sådan
+      # ska åtgärdas genom att bygga om, inte stoppa varje PR under tiden.
+      - name: Trivy, hög och kritisk, rapport
+        run: >-
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock
+          "$TRIVY_IMAGE" image --quiet --ignore-unfixed
+          --severity HIGH,CRITICAL --exit-code 0 tikkr-app:ci
+
+      - name: Trivy, kritisk med rättelse, fäller
+        run: >-
+          docker run --rm -v /var/run/docker.sock:/var/run/docker.sock
+          "$TRIVY_IMAGE" image --quiet --ignore-unfixed
+          --severity CRITICAL --exit-code 1 tikkr-app:ci
 
       - name: Publicera
         if: steps.version.outputs.publish == 'true'
