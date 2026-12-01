@@ -182,6 +182,12 @@ och ingen annan vy tar emot tangenter. Tangenterna avgörs i
 Stämplingsskärmarna vi säljer har inget tangentbord och märker ingenting:
 inget fält får fokus, så Androids tangentbord fälls aldrig upp.
 
+**En klocka står mitt i sidhuvudet** (beslutat 2026-12-01, kundens begäran),
+digital med sekunder (`KioskClock.tsx`). Den visar företagets tidszon och går
+på serverns klocka, mätt vid varje hämtning av läget, eftersom skärmens klocka
+inte litas på (regel 2). Den syns från `xl` och uppåt, där den ryms utan att
+ligga över något man trycker på, och viker för kön när den står fast.
+
 ### Adminflöde
 
 Administratör loggar in separat i en adminpanel, hanterar anställda/ordrar/

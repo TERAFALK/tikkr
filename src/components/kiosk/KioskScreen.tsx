@@ -24,6 +24,7 @@ import EmployeeAvatar from "@/components/ui/EmployeeAvatar";
 import { formatSignedDuration } from "@/lib/format";
 import { padKeyOf } from "@/lib/kiosk-keys";
 import KioskSettings from "./KioskSettings";
+import KioskClock from "./KioskClock";
 
 /**
  * KIOSKSKÄRMEN.
@@ -295,6 +296,8 @@ interface Props {
    * src/lib/company-modules.ts.
    */
   payroll: boolean;
+  /** Företagets tidszon, för klockan i sidhuvudet. */
+  timeZone: string;
 }
 
 /** En rast som går att välja på skärmen. */
@@ -422,6 +425,7 @@ export default function KioskScreen({
   hasLogo,
   notices,
   payroll,
+  timeZone,
 }: Props) {
   const router = useRouter();
   const [view, setView] = useState<View>({ name: "employees" });
@@ -431,6 +435,10 @@ export default function KioskScreen({
   const [receipt, setReceipt] = useState<string | null>(null);
   const [receiptVisible, setReceiptVisible] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Skärmens klocka mot serverns, i millisekunder. Null tills den mätts. Se
+  // KioskClock och syncActive.
+  const [clockOffsetMs, setClockOffsetMs] = useState<number | null>(null);
 
   /**
    * ANTALET TRYCK SOM LIGGER I KÖN, läsbart direkt.
@@ -926,10 +934,12 @@ export default function KioskScreen({
     if (waitingRef.current > 0) return;
 
     try {
+      const sentAt = Date.now();
       const response = await fetch("/api/kiosk/state", { cache: "no-store" });
       if (!response.ok) return;
 
       const data = (await response.json()) as {
+        now?: string;
         active: Record<string, ActiveJob[]>;
         breaks?: Record<string, KioskBreak>;
         device?: {
@@ -942,6 +952,18 @@ export default function KioskScreen({
       setBreaks(data.breaks ?? {});
       setLastSyncedAt(new Date());
       applyDeviceSettings(data.device);
+
+      // Skillnaden mot serverns klocka, räknad mot mitten av anropet. Ett
+      // långsamt svar ger en osäker mätning och hoppas över, så att klockan
+      // inte hoppar fram och tillbaka på ett segt nät.
+      const receivedAt = Date.now();
+      const serverNow = data.now ? Date.parse(data.now) : NaN;
+      if (Number.isFinite(serverNow) && receivedAt - sentAt < 2_000) {
+        const offset = Math.round(serverNow - (sentAt + receivedAt) / 2);
+        setClockOffsetMs((current) =>
+          current !== null && Math.abs(current - offset) < 500 ? current : offset
+        );
+      }
     } catch {
       // Nätet är nere. Skärmen fortsätter visa det den vet, och kön tar hand
       // om det som trycks under tiden.
@@ -1285,6 +1307,8 @@ export default function KioskScreen({
         showQueue={stuck}
         hasLogo={hasLogo}
         lastSyncedAt={lastSyncedAt}
+        timeZone={timeZone}
+        clockOffsetMs={clockOffsetMs ?? 0}
         onBack={goHome}
         onStepBack={
           previousView(view)
@@ -1675,6 +1699,8 @@ function Header({
   showQueue,
   hasLogo,
   lastSyncedAt,
+  timeZone,
+  clockOffsetMs,
   onBack,
   onStepBack,
   onFlex,
@@ -1687,6 +1713,8 @@ function Header({
   showQueue: boolean;
   hasLogo: boolean;
   lastSyncedAt: Date | null;
+  timeZone: string;
+  clockOffsetMs: number;
   onBack: () => void;
   /** Ett steg bakåt. Null när steget före är namnen. */
   onStepBack: (() => void) | null;
@@ -1701,10 +1729,24 @@ function Header({
     // Fast höjd. Avbryt-knappen är högre än resten av innehållet, och utan en
     // reserverad höjd växte rubriken när knappen dök upp — hela skärmen hoppade
     // nedåt mitt i ett val.
-    <header className="flex min-h-[88px] items-center gap-4 border-b border-neutral-200 bg-white px-4 py-3 sm:px-6">
+    <header className="relative flex min-h-[88px] items-center gap-4 border-b border-neutral-200 bg-white px-4 py-3 sm:px-6">
+      {/* KLOCKAN, mitt i sidhuvudet. Bara på en bred skärm: under xl ryms
+          den inte bredvid företagsnamnet, steget och knapparna, och den får
+          aldrig ligga över något man ska trycka på. Stämplingsskärmarna vi
+          säljer är 1920 breda. Kön, som är bredare, går före. */}
+      <div
+        className={`pointer-events-none absolute left-1/2 top-1/2 hidden -translate-x-1/2 -translate-y-1/2 ${
+          showQueue && waiting > 0 ? "2xl:block" : "xl:block"
+        }`}
+      >
+        <KioskClock timeZone={timeZone} offsetMs={clockOffsetMs} />
+      </div>
+
       <CompanyBadge companyName={companyName} hasLogo={hasLogo} size={40} />
 
-      <div className="min-w-0">
+      {/* Ett långt företagsnamn kortas där klockan står, så att det aldrig
+          når in under den. */}
+      <div className="min-w-0 xl:max-w-64">
         <p className="truncate text-[15px] font-semibold text-neutral-900">
           {companyName}
         </p>

@@ -138,6 +138,8 @@ export async function GET() {
     {
       active,
       breaks,
+      // Serverns klocka, för klockan i sidhuvudet. Se KioskClock.
+      now: new Date().toISOString(),
       device: {
         brightness: device?.brightness ?? null,
         restartRequestedAt: device?.restartRequestedAt?.toISOString() ?? null,
