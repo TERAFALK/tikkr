@@ -35,6 +35,14 @@ ENV NEXT_TELEMETRY_DISABLED=1
 RUN addgroup --system --gid 1001 nodejs \
  && adduser --system --uid 1001 nextjs
 
+# Ingen npm i den körbara imagen (2026-12-01). Appen startas med node och
+# installerar ingenting, men basimagen har med npm och dess egna beroenden, och
+# en sårbarhet där (cross-spawn, CVE-2026-137199) fällde trivy för en image som
+# aldrig kör npm. Det som inte finns behöver inte rättas. Migrationerna och
+# skripten kör i "migrate", som behåller npm.
+RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
+    /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack
+
 COPY --from=builder /app/public ./public
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
