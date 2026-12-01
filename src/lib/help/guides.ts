@@ -121,6 +121,7 @@ export const GUIDES = [
       "Varje skärm tar en licens. Antalet licenser ändras under Inställningar, Prenumeration.",
       "Byts enheten ut, eller har webbläsarens data rensats, tryck Koppla om och knappa in den nya koden.",
       "Byter systemet adress måste varje skärm kopplas om.",
+      "Under Anställda väljs vilka som syns på skärmen. Med Alla anställda syns också de som läggs upp senare.",
     ],
     related: ["stampla-in-och-ut", "prenumeration"],
   },

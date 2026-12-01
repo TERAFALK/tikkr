@@ -3,6 +3,8 @@ import { requireAdmin } from "@/lib/admin-session";
 import PairingCodeDialog from "@/components/admin/PairingCodeDialog";
 import ConfirmButton from "@/components/admin/ConfirmButton";
 import RemoteControlDialog from "@/components/admin/RemoteControlDialog";
+import KioskEmployeesPicker from "@/components/admin/KioskEmployeesPicker";
+import ActionDialog from "@/components/ui/ActionDialog";
 import {
   Alert,
   Badge,
@@ -27,6 +29,8 @@ import {
   repairDevice,
   requestRestart,
   setBrightness,
+  setDeviceEmployees,
+  type KioskEmployeesState,
 } from "./actions";
 
 export const metadata = { title: "Stämplingsskärmar · Tikkr" };
@@ -68,9 +72,18 @@ export default async function DevicesPage() {
       wifiSsid: true,
       wifiSignal: true,
       reportedAt: true,
+      employees: { select: { employeeId: true } },
       _count: { select: { timeEntries: true } },
     },
   });
+
+  // De som går att välja i rutan Anställda. Bara aktiva, som på skärmen.
+  const employees = await db.employee.findMany({
+    where: { active: true },
+    orderBy: { name: "asc" },
+    select: { id: true, name: true },
+  });
+  const activeIds = new Set(employees.map((employee) => employee.id));
 
   const newDevice = (
     <PairingCodeDialog
@@ -151,6 +164,7 @@ export default async function DevicesPage() {
                 <Th>Namn</Th>
                 <Th>Status</Th>
                 <Th>Senast aktiv</Th>
+                <Th>Anställda</Th>
                 <Th numeric>Stämplingar</Th>
                 <Th>
                   <span className="sr-only">Åtgärder</span>
@@ -160,6 +174,15 @@ export default async function DevicesPage() {
             <tbody>
               {devices.map((device) => {
                 const state = deviceState(device);
+
+                // Null är alla. En vald som avaktiverats räknas inte, och
+                // syns inte heller på skärmen.
+                const selected =
+                  device.employees.length > 0
+                    ? device.employees
+                        .map((row) => row.employeeId)
+                        .filter((id) => activeIds.has(id))
+                    : null;
 
                 return (
                   <Tr key={device.id} dimmed={state !== "kopplad"}>
@@ -184,6 +207,14 @@ export default async function DevicesPage() {
                       {device.lastSeenAt
                         ? formatDateTime(device.lastSeenAt)
                         : "Aldrig"}
+                    </Td>
+
+                    <Td muted>
+                      {selected === null
+                        ? "Alla"
+                        : selected.length === 1
+                          ? employees.find((employee) => employee.id === selected[0])?.name
+                          : `${selected.length} av ${employees.length}`}
                     </Td>
 
                     <Td numeric muted>
@@ -217,6 +248,21 @@ export default async function DevicesPage() {
                             requestRestart={requestRestart}
                           />
                         )}
+
+                        <ActionDialog<KioskEmployeesState>
+                          trigger="Anställda"
+                          triggerTone="secondary"
+                          title={`Anställda på ${device.name}`}
+                          action={setDeviceEmployees}
+                          initial={{}}
+                          submitLabel="Spara"
+                        >
+                          <input type="hidden" name="id" value={device.id} />
+                          <KioskEmployeesPicker
+                            employees={employees}
+                            selected={selected}
+                          />
+                        </ActionDialog>
 
                         <PairingCodeDialog
                           trigger={state === "kopplad" ? "Koppla om" : "Ny kod"}

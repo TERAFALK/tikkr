@@ -332,6 +332,17 @@ kundens sida under Stämplingsskärmar (`kiosk_devices.contact_alert`). Skärmen
 försvinner då ur plattformens bevakning och ur Att göra på kundens översikt.
 Stämplingen rörs inte.
 
+**Varje skärm visar alla anställda eller ett urval** (beslutat 2026-12-01,
+kundens begäran). Kunden stämplar på datorer där ibland bara en person sitter.
+Under Stämplingsskärmar har varje skärm knappen **Anställda**: ett sökfält,
+**Alla anställda** överst och en bock per aktiv anställd. Förvalet är alla.
+Urvalet ligger i `kiosk_device_employees`, och **raden är tillståndet**: inga
+rader betyder alla, också de som läggs upp senare, och är alla markerade sparas
+det som alla. Med ett urval syns en nyanställd först när någon väljer hen.
+Urvalet styr bara vad skärmen visar. Stämplingen prövar det inte, eftersom ett
+tryck från kön aldrig ska avvisas för att urvalet ändrats medan det låg där.
+Se `kiosk-employees.ts` och `tests/kiosk-employees.test.ts`.
+
 **Stämplingsskärmar vi säljer fjärrstyrs från panelen, aldrig från skärmen**
 (beslutat 2026-10-19). En skärm som kör i Fully Kiosk rapporterar sin
 version, sitt nät och sitt serienummer, och får då knappen Fjärrstyrning
@@ -464,6 +475,8 @@ kiosk_devices  — id, company_id, name, token_hash?, pairing_code_hash?,
                  wifi_ssid?, wifi_signal?, reported_at?,
                  kiosk_config_id?, applied_config_version_id?,
                  config_applied_at? (de tre sista döda)
+kiosk_device_employees — id, company_id, kiosk_device_id, employee_id
+                 (inga rader = skärmen visar alla)
 support_visits — id, company_id, email, started_at, last_seen_at
 feedback_messages — id, company_id, author_user_id?, author_email, author_name?,
                  kind, area?, page?, body, done_at?, done_note?, done_by_email?
