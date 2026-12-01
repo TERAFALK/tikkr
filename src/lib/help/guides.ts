@@ -414,43 +414,6 @@ export const GUIDES = [
     ],
     related: ["ordrar", "underlag"],
   },
-  {
-    slug: "integrationer",
-    area: "REGISTERS",
-    title: "Integrationer",
-    summary:
-      "Kunder och ordrar från affärssystemet förs in i Tikkr och kopplas till de kunder och ordrar som redan finns. Visma Administration ansluts med Tikkr Gateway, som installeras på servern där systemet finns.",
-    keywords: ["visma", "integration", "gateway", "synk", "koppla", "import", "affärssystem", "spcs"],
-    steps: [
-      {
-        title: "Öppna Inställningar, Integrationer och tryck Lägg till vid Visma Administration",
-      },
-      {
-        title: "Tryck Ny registreringstoken under Anslutning",
-        body: "Token gäller en gång, i ett dygn.",
-      },
-      {
-        title: "Installera Tikkr Gateway på servern där Visma Administration finns",
-        body: "Ladda ner Tikkr Gateway under Anslutning och klistra in token när installationen frågar efter den.",
-      },
-      {
-        title: "Välj företag i Visma under Inställningar",
-        body: "Valen visas när gatewayen hört av sig.",
-      },
-      {
-        title: "Gå igenom inkorgen under Kopplingar",
-        body: "Koppla till befintlig, Skapa ny eller Ignorera.",
-      },
-    ],
-    notes: [
-      "En kund med samma organisationsnummer som en kund i Tikkr kopplas automatiskt. Liknande namn, e-post och telefon blir bara förslag.",
-      "Affärssystemet skriver över namn, nummer, adress och kontaktuppgifter på kopplade kunder. Påslag, rabatt och anteckningar ändras aldrig.",
-      "Bara öppna ordrar förs in. En order som avslutas i affärssystemet står kvar som öppen i Tikkr tills den stängs här.",
-      "Visma Administration kräver licensen Visma Integration för att gatewayen ska kunna läsa systemet.",
-      "Är behörighetskontroll aktiverad i Visma Administration anges en användare på servern med tikkr-gateway set-credential.",
-    ],
-    related: ["kunder", "ordrar"],
-  },
 
   /* ---------------------------------------------------------------------- */
   /* Granskning och underlag                                                 */
