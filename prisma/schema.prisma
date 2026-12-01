@@ -200,6 +200,9 @@ model Company {
   /// Fel och förslag. Se FeedbackMessage.
   feedbackMessages FeedbackMessage[]
 
+  /// Vilka anställda varje stämplingsskärm visar. Se KioskDeviceEmployee.
+  kioskDeviceEmployees KioskDeviceEmployee[]
+
   // Löneunderlaget. Se avsnittet längst ner i filen.
   workSchedules   WorkSchedule[]
   scheduleDays    ScheduleDay[]
@@ -363,6 +366,9 @@ model Employee {
 
   /// Planerade personalpass. Se StaffBlock.
   staffBlocks StaffBlock[]
+
+  /// Skärmarna personen är vald på. Se KioskDeviceEmployee.
+  kioskDevices KioskDeviceEmployee[]
 
   // Numret är unikt per företag, inte globalt. Två olika kunder ska kunna ha
   // varsin anställd med nummer 1 utan att krocka. Flera personer utan nummer
@@ -752,6 +758,17 @@ model TimeEntry {
   @@unique([companyId, clientPunchId])
   // Snabbar upp den vanligaste frågan: "har den här personen en öppen stämpling?"
   @@index([companyId, employeeId, clockOutAt])
+  // Bär "vad pågår i företaget just nu", som varje stämplingsskärm frågar
+  // var femte sekund (api/kiosk/state), och översikten, Stämplingar och den
+  // automatiska utstämplingen. Utan det läste frågan företagets alla
+  // stämplingar för att hitta de få öppna, och blev långsammare för varje
+  // vecka kunden använt systemet (tillagt 2026-12-01).
+  //
+  // Ett vanligt index och inte ett partiellt (WHERE clock_out_at IS NULL):
+  // det senare går inte att uttrycka i schemat med Prisma 6, och CI:s
+  // jämförelse mellan migrationerna och schemat hade fällt det. Postgres
+  // lägger NULL i indexet, så frågan läser ändå bara de öppna raderna.
+  @@index([companyId, clockOutAt])
   @@index([companyId, clockInAt])
   @@index([companyId, orderId])
   @@index([companyId, indirectMomentId])
@@ -1538,8 +1555,45 @@ model KioskDevice {
   company     Company     @relation(fields: [companyId], references: [id], onDelete: Cascade)
   timeEntries TimeEntry[]
 
+  /// Vilka anställda skärmen visar. Inga rader betyder alla. Se
+  /// KioskDeviceEmployee.
+  employees KioskDeviceEmployee[]
+
   @@index([companyId])
   @@map("kiosk_devices")
+}
+
+/// EN ANSTÄLLD SOM VISAS PÅ EN STÄMPLINGSSKÄRM (tillagt 2026-12-01, kundens
+/// begäran).
+///
+/// En kund stämplar på datorer där ibland bara en person sitter, och den
+/// datorn ska då bara visa den personen.
+///
+/// RADEN ÄR TILLSTÅNDET, som company_modules. Saknar skärmen rader visar den
+/// alla aktiva anställda, vilket är förvalet och betyder alla också de som
+/// läggs upp senare. Har den rader visar den bara dem, och en nyanställd syns
+/// där först när någon väljer hen. Ingen kolumn "alla" bredvid: ett läge som
+/// går att uttrycka på två sätt hinner alltid sluta säga samma sak.
+///
+/// Styr bara vad skärmen VISAR. Stämplingen prövar det inte: ett tryck från
+/// kön ska aldrig avvisas för att någon ändrat urvalet medan det låg där.
+/// Se kiosk-employees.ts.
+model KioskDeviceEmployee {
+  id            String @id @default(cuid())
+  companyId     String @map("company_id")
+  kioskDeviceId String @map("kiosk_device_id")
+  employeeId    String @map("employee_id")
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  company     Company     @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  kioskDevice KioskDevice @relation(fields: [kioskDeviceId], references: [id], onDelete: Cascade)
+  employee    Employee    @relation(fields: [employeeId], references: [id], onDelete: Cascade)
+
+  @@unique([kioskDeviceId, employeeId])
+  @@index([companyId])
+  @@index([employeeId])
+  @@map("kiosk_device_employees")
 }
 
 /**

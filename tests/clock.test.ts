@@ -18,10 +18,10 @@ import {
 /**
  * Stämplingslogiken.
  *
- * Den viktigaste regeln: en anställd kan bara ha ETT pågående jobb PER
- * ARBETSMOMENT. Två öppna stämplingar på samma maskin skulle fakturera samma
- * timme till två kunder. På olika maskiner är parallell tid däremot riktig —
- * två maskiner som går är två maskintimmar.
+ * Den viktigaste regeln: en anställd kan bara ha ETT pågående jobb PER ORDER
+ * OCH ARBETSMOMENT (ändrat 2026-12-01). Samma moment på två ordrar är två jobb
+ * och löper parallellt, och båda ordrarna betalar sin tid. Samma order och
+ * moment två gånger vore däremot samma timme fakturerad två gånger.
  */
 
 let companyId: string;
@@ -194,8 +194,10 @@ describe("stämpling på helg flaggas för granskning", () => {
   });
 });
 
-describe("automatisk utstämpling vid byte av jobb på samma maskin", () => {
-  it("stänger det förra jobbet i samma ögonblick som det nya börjar", async () => {
+describe("samma moment på flera ordrar (ändrat 2026-12-01)", () => {
+  it("samma moment på en annan order stänger INTE det pågående", async () => {
+    // Kundens fel i v1.2.1: Lägg till jobb på samma moment fungerade som Byt
+    // jobb, och den första ordern stämplades ut utan att någon bett om det.
     const morgon = new Date("2026-08-05T06:00:00Z");
     const lunch = new Date("2026-08-05T10:00:00Z");
 
@@ -207,8 +209,7 @@ describe("automatisk utstämpling vid byte av jobb på samma maskin", () => {
       at: morgon,
     });
 
-    // Samma moment, ny order: maskinen byter jobb.
-    const { started, autoClosed } = await clockIn(companyId, {
+    const { autoClosed } = await clockIn(companyId, {
       kind: "ORDER",
       employeeId: anna,
       orderId: orderB,
@@ -216,21 +217,47 @@ describe("automatisk utstämpling vid byte av jobb på samma maskin", () => {
       at: lunch,
     });
 
+    expect(autoClosed).toBeNull();
+
+    const oppna = await getOpenEntries(forCompany(companyId), anna);
+    expect(oppna.map((entry) => entry.orderId).sort()).toEqual(
+      [orderA, orderB].sort()
+    );
+  });
+
+  it("samma order och moment igen stänger det förra i samma ögonblick", async () => {
+    const morgon = new Date("2026-08-05T06:00:00Z");
+    const lunch = new Date("2026-08-05T10:00:00Z");
+
+    await clockIn(companyId, {
+      kind: "ORDER",
+      employeeId: anna,
+      orderId: orderA,
+      momentId: svetsning,
+      at: morgon,
+    });
+
+    const { started, autoClosed } = await clockIn(companyId, {
+      kind: "ORDER",
+      employeeId: anna,
+      orderId: orderA,
+      momentId: svetsning,
+      at: lunch,
+    });
+
     expect(autoClosed).not.toBeNull();
     expect(autoClosed!.orderId).toBe(orderA);
     expect(autoClosed!.clockOutAt?.toISOString()).toBe(lunch.toISOString());
-    // Jobbyte är inte räknat fram — personen stämplade själv. Posten
-    // behåller sitt ursprung och flaggas inte för granskning.
+    // Personen stämplade själv. Posten behåller sitt ursprung och flaggas
+    // inte för granskning.
     expect(autoClosed!.source).toBe("KIOSK");
     expect(autoClosed!.needsReview).toBe(false);
-
-    // Ingen lucka och ingen överlappning: det ena slutar när det andra börjar.
     expect(started.clockInAt.toISOString()).toBe(
       autoClosed!.clockOutAt!.toISOString()
     );
   });
 
-  it("lämnar aldrig två öppna stämplingar på samma moment", async () => {
+  it("lämnar aldrig två öppna stämplingar på samma order och moment", async () => {
     for (const orderId of [orderA, orderB, orderA]) {
       await clockIn(companyId, {
         kind: "ORDER",
@@ -240,7 +267,7 @@ describe("automatisk utstämpling vid byte av jobb på samma maskin", () => {
       });
     }
 
-    const oppna = await unsafeGlobalPrisma.timeEntry.count({
+    const oppna = await unsafeGlobalPrisma.timeEntry.findMany({
       where: {
         companyId,
         employeeId: anna,
@@ -249,7 +276,8 @@ describe("automatisk utstämpling vid byte av jobb på samma maskin", () => {
       },
     });
 
-    expect(oppna).toBe(1);
+    expect(oppna).toHaveLength(2);
+    expect(oppna.filter((entry) => entry.orderId === orderA)).toHaveLength(1);
   });
 
   it("rör inte andra anställdas pågående jobb", async () => {
@@ -352,10 +380,9 @@ describe("offline-kön skapar inga dubbletter", () => {
     expect(started.source).toBe("KIOSK_OFFLINE_SYNC");
   });
 
-  it("en stämpling före ett pågående jobb på SAMMA maskin avvisas", async () => {
+  it("en stämpling före ett pågående jobb på SAMMA order och moment avvisas", async () => {
     // Kön levererar tryck sorterade på tidpunkt. Kommer ett som börjar före
-    // det som redan pågår på maskinen har något gått fel i ordningen, och en
-    // maskin kan ändå inte köra två jobb samtidigt.
+    // det som redan pågår på samma jobb har något gått fel i ordningen.
     await clockIn(companyId, {
       kind: "ORDER",
       employeeId: anna,
@@ -368,7 +395,7 @@ describe("offline-kön skapar inga dubbletter", () => {
       clockIn(companyId, {
         kind: "ORDER",
         employeeId: anna,
-        orderId: orderB,
+        orderId: orderA,
         momentId: svetsning,
         at: new Date("2026-08-05T08:00:00Z"),
       })
@@ -390,7 +417,7 @@ describe("offline-kön skapar inga dubbletter", () => {
     const { started, autoClosed } = await clockIn(companyId, {
       kind: "ORDER",
       employeeId: anna,
-      orderId: orderB,
+      orderId: orderA,
       momentId: svetsning,
       at: new Date("2026-08-05T08:00:00Z"),
       fromOfflineQueue: true,
@@ -411,7 +438,7 @@ describe("offline-kön skapar inga dubbletter", () => {
 
   it("ett köat tryck före ett AVSLUTAT pass överlappar det inte", async () => {
     // Förr skapades ett öppet jobb från 08:00 som löpte rakt igenom passet
-    // 09:00–12:00 på samma maskin: samma timmar fakturerade två gånger.
+    // 09:00–12:00 på samma jobb: samma timmar fakturerade två gånger.
     await clockIn(companyId, {
       kind: "ORDER",
       employeeId: anna,
@@ -428,7 +455,7 @@ describe("offline-kön skapar inga dubbletter", () => {
     const { started } = await clockIn(companyId, {
       kind: "ORDER",
       employeeId: anna,
-      orderId: orderB,
+      orderId: orderA,
       momentId: svetsning,
       at: new Date("2026-08-05T08:00:00Z"),
       fromOfflineQueue: true,
@@ -441,7 +468,7 @@ describe("offline-kön skapar inga dubbletter", () => {
   });
 
   it("ett köat tryck som hamnar mitt i ett annat pass avvisas", async () => {
-    // Tiden är redan registrerad på maskinen. En post till vore samma timme
+    // Tiden är redan registrerad på jobbet. En post till vore samma timme
     // två gånger, och servern säger ifrån med sitt eget besked.
     await clockIn(companyId, {
       kind: "ORDER",
@@ -462,7 +489,7 @@ describe("offline-kön skapar inga dubbletter", () => {
       clockIn(companyId, {
         kind: "ORDER",
         employeeId: anna,
-        orderId: orderB,
+        orderId: orderA,
         momentId: svetsning,
         at: new Date("2026-08-05T08:00:00Z"),
         fromOfflineQueue: true,
@@ -745,6 +772,16 @@ describe("överlappande tider på samma arbetsmoment avvisas", () => {
     });
 
     expect(entry.momentId).toBe(montering);
+    expect(entry.clockInAt.toISOString()).toBe("2026-08-05T07:00:00.000Z");
+  });
+
+  it("överlapp på samma moment men en ANNAN order är tillåtet", async () => {
+    const entry = await createManualEntry(companyId, {
+      ...manual("2026-08-05T07:00:00Z", "2026-08-05T09:00:00Z"),
+      orderId: orderB,
+    });
+
+    expect(entry.orderId).toBe(orderB);
     expect(entry.clockInAt.toISOString()).toBe("2026-08-05T07:00:00.000Z");
   });
 
@@ -1324,6 +1361,96 @@ describe("utstämpling när två jobb pågår", () => {
 
     expect(
       await clockOut(companyId, { employeeId: anna, momentId: montering })
+    ).toBeNull();
+    expect(await getOpenEntries(forCompany(companyId), anna)).toHaveLength(1);
+  });
+});
+
+describe("utstämpling när samma moment pågår på två ordrar", () => {
+  async function tvaOrdrar() {
+    await clockIn(companyId, {
+      kind: "ORDER",
+      employeeId: anna,
+      orderId: orderA,
+      momentId: svetsning,
+      at: new Date("2026-08-05T06:00:00Z"),
+    });
+    await clockIn(companyId, {
+      kind: "ORDER",
+      employeeId: anna,
+      orderId: orderB,
+      momentId: svetsning,
+      at: new Date("2026-08-05T07:00:00Z"),
+    });
+  }
+
+  it("stänger den order som pekas ut, även när den startade först", async () => {
+    await tvaOrdrar();
+
+    const closed = await clockOut(companyId, {
+      employeeId: anna,
+      orderId: orderA,
+      momentId: svetsning,
+      at: new Date("2026-08-05T09:00:00Z"),
+    });
+
+    expect(closed?.orderId).toBe(orderA);
+    expect(closed?.needsReview).toBe(false);
+
+    const kvar = await getOpenEntries(forCompany(companyId), anna);
+    expect(kvar).toHaveLength(1);
+    expect(kvar[0].orderId).toBe(orderB);
+  });
+
+  it("utan order stängs det senaste på momentet och flaggas", async () => {
+    // En skärm som kör den förra versionen tills den laddats om skickar bara
+    // momentet. Tiden får inte gå förlorad, men gissningen ska synas.
+    await tvaOrdrar();
+
+    const closed = await clockOut(companyId, {
+      employeeId: anna,
+      momentId: svetsning,
+      at: new Date("2026-08-05T09:00:00Z"),
+    });
+
+    expect(closed?.orderId).toBe(orderB);
+    expect(closed?.needsReview).toBe(true);
+    expect(closed?.reviewNote).toContain("angav inte vilken order");
+  });
+
+  it("utan order men bara ett jobb på momentet flaggas ingenting", async () => {
+    await clockIn(companyId, {
+      kind: "ORDER",
+      employeeId: anna,
+      orderId: orderA,
+      momentId: svetsning,
+      at: new Date("2026-08-05T06:00:00Z"),
+    });
+
+    const closed = await clockOut(companyId, {
+      employeeId: anna,
+      momentId: svetsning,
+      at: new Date("2026-08-05T09:00:00Z"),
+    });
+
+    expect(closed?.orderId).toBe(orderA);
+    expect(closed?.needsReview).toBe(false);
+  });
+
+  it("en order personen inte är inne på stänger ingenting", async () => {
+    await clockIn(companyId, {
+      kind: "ORDER",
+      employeeId: anna,
+      orderId: orderA,
+      momentId: svetsning,
+    });
+
+    expect(
+      await clockOut(companyId, {
+        employeeId: anna,
+        orderId: orderB,
+        momentId: svetsning,
+      })
     ).toBeNull();
     expect(await getOpenEntries(forCompany(companyId), anna)).toHaveLength(1);
   });

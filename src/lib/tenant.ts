@@ -29,6 +29,8 @@ export const TENANT_SCOPED_MODELS = [
   "AdminUser",
   "AdminInvite",
   "KioskDevice",
+  // Vilka anställda en skärm visar. Se kiosk-employees.ts.
+  "KioskDeviceEmployee",
   // Löneunderlaget.
   "WorkSchedule",
   "ScheduleDay",
