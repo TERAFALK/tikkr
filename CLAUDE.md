@@ -164,6 +164,15 @@ en egen knapp under knappsatsen. Vägen fanns redan via ett okänt nummer, men
 den som inte HAR ett nummer såg ingen väg alls, och knappsatsen är första vyn
 även vid jobbyte.
 
+**Knappsatsen tar emot ett tangentbord** (beslutat 2026-12-01, kundens
+begäran). Kunder som stämplar på en dator slår in numret med
+siffertangenterna eller sifferblocket. Backspace tar bort, och Enter gör det
+den stora knappen gör. Inget annat: inga modifierare, ingen nedhållen siffra,
+och ingen annan vy tar emot tangenter. Tangenterna avgörs i
+`src/lib/kiosk-keys.ts`, och `tests/kiosk-keys.test.ts` fäller det.
+Stämplingsskärmarna vi säljer har inget tangentbord och märker ingenting:
+inget fält får fokus, så Androids tangentbord fälls aldrig upp.
+
 ### Adminflöde
 
 Administratör loggar in separat i en adminpanel, hanterar anställda/ordrar/
