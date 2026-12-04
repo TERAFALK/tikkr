@@ -167,8 +167,8 @@ jobs:
       # produktionsfilen ska ändå låsa appen till 127.0.0.1. Docker öppnar
       # publicerade portar förbi brandväggen.
       #
-      # Kontrollen av imagen: med IMAGE_REPO satt ska produktionen hämta från
-      # ghcr.io och aldrig kunna bygga.
+      # Kontrollen av imagen: med IMAGE_REPO satt ska produktionen peka på
+      # imagerna på ghcr.io. Utan den bygger servern, se docker-compose.prod.yml.
       - name: Kontrollera compose-filerna
         env:
           POSTGRES_PASSWORD: ci
@@ -190,9 +190,9 @@ jobs:
           [ "$LAB" = "tikkr-app:v0.0.0" ]
 
           PROD="$(IMAGE_REPO="$IMAGE_REPO" docker compose -f docker-compose.yml -f docker-compose.prod.yml \
-            config --format json | jq -c '[.services.app.image, .services.migrate.image, .services.app.build, .services.migrate.build]')"
+            config --format json | jq -c '[.services.app.image, .services.migrate.image]')"
           echo "Produktionens images: $PROD"
-          [ "$PROD" = "[\"$IMAGE_REPO-app:v0.0.0\",\"$IMAGE_REPO-migrate:v0.0.0\",null,null]" ]
+          [ "$PROD" = "[\"$IMAGE_REPO-app:v0.0.0\",\"$IMAGE_REPO-migrate:v0.0.0\"]" ]
 
       - name: Kontrollera skripten
         run: |

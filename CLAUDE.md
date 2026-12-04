@@ -2104,8 +2104,14 @@ vanligt, och integrationerna följer då med.
   publicera `ghcr.io/terafalk/tikkr-app` och `-migrate` under taggens namn,
   och `release.sh` hämtar dem när serverns `.env` har `IMAGE_REPO`. Skälet:
   bygget av v1.2.2 tog slut på minnet på produktionsservern, som slutade svara
-  i flera minuter mitt i releasen. `docker-compose.prod.yml` stänger av bygget,
-  och servern fick 4 GB swap. Labbet bygger som förut, eftersom det kör grenar.
+  i flera minuter mitt i releasen. Servern fick 4 GB swap.
+
+  **Tills vidare bygger servern igen** (ändrat 2026-12-04, användarens val).
+  ghcr.io nekade imagerna för v1.3.0, troligen för att de inte ryms i
+  organisationens gratisutrymme för privata paket; en liten provimage gick
+  igenom. Utan `IMAGE_REPO` i `.env` bygger `release.sh` på servern som
+  förut, och `docker-compose.prod.yml` stänger inte längre av bygget. CI
+  bygger, provar och skannar fortfarande imagen på varje tagg. Labbet bygger som förut, eftersom det kör grenar.
   `IMAGE_REPO` står i `.env` och inte i `ops/app.conf`, eftersom compose bara
   läser `.env` (`docs/drift.md` punkt 12).
 - **Databasen backas inte med koden.** Migrationer lägger till och tar inte

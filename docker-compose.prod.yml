@@ -23,17 +23,13 @@ services:
   # APP_BIND=127.0.0.1 hade gjort appen nåbar okrypterat från internet.
   # release.sh och status.sh når den här; alla andra går via Caddy.
   #
-  # PRODUKTIONEN BYGGER INTE (2026-12-01). Bygget tog slut på minnet och
-  # servern slutade svara mitt i en release. Imagerna byggs i CI och hämtas
-  # från IMAGE_REPO, som måste stå i .env. Utan den finns inget att hämta, och
-  # release.sh stoppar innan den gamla versionen rörs.
+  # IMAGERNA HÄMTAS NÄR IMAGE_REPO STÅR I .env, annars byggs de på servern
+  # (ändrat 2026-12-04). Bygget på servern stängdes av 2026-12-01, men ghcr.io
+  # tog inte emot imagerna, och v1.3.0 byggs därför på servern igen. Se
+  # docs/drift.md punkt 12.
   app:
-    build: !reset null
     ports: !override
       - "127.0.0.1:${APP_PORT:-3000}:3000"
-
-  migrate:
-    build: !reset null
 
   caddy:
     image: caddy:2-alpine

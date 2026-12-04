@@ -329,11 +329,10 @@ konfigurationen ligger i `deploy/Caddyfile` och `docker-compose.prod.yml`.
 **Storlek:** 2 vCPU, 4 GB RAM, 50 GB disk, Ubuntu 26.04 LTS, och 4 GB swap.
 Glesys låter servern växa senare.
 
-**Servern bygger ingenting** (ändrat 2026-12-01). Imagerna byggs i GitHub
-Actions och hämtas från ghcr.io, se punkt 12. Till v1.2.2 byggdes de på
-servern, och bygget tog slut på minnet medan den gamla versionen körde: servern
-svarade inte på flera minuter mitt i en release. `docker-compose.prod.yml`
-stänger av bygget helt, så att det inte kan hända igen av misstag.
+**Servern bygger tills vidare själv** (ändrat 2026-12-04). Bygget av v1.2.2
+tog slut på minnet medan den gamla versionen körde, och servern svarade inte på
+flera minuter. Därför fick den 4 GB swap. Planen var att hämta imagerna från
+ghcr.io, se punkt 12, men ghcr.io tog inte emot dem.
 
 ### Grundskydd, före allt annat
 
@@ -538,7 +537,13 @@ Går nyckeln ut misslyckas bara bygget, och den gamla versionen kör vidare.
 
 ## 12. Imagerna från GitHub
 
-Produktionen bygger inte sina images; de byggs i GitHub Actions
+**Inte i bruk än** (2026-12-04). Publiceringen av v1.3.0 nekades av ghcr.io,
+troligen för att imagerna inte ryms i organisationens gratisutrymme för
+privata paket. En liten provimage gick igenom. Så länge `IMAGE_REPO` saknas i
+`.env` bygger servern själv. Med en budget för Packages hos GitHub kan
+stegen nedan göras.
+
+Produktionen ska inte bygga sina images; de byggs i GitHub Actions
 (`.github/workflows/image.yml`) när en tagg `v*` sätts på `prod`, och hämtas av
 `./ops/release.sh` (beslutat 2026-12-01). Samma image har då klarat starttestet
 och trivy innan den publiceras, och servern behöver varken byggminne eller
