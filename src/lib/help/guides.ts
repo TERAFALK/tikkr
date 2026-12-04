@@ -519,8 +519,8 @@ export const GUIDES = [
         title: "Välj Skriv ut eller Ladda ner under Efterkalkyl",
       },
       {
-        title: "Svara på frågan om ordern ska avslutas",
-        body: "Står någon instämplad på ordern visas vem innan något ändras.",
+        title: "Tryck Avsluta ordrar för att stänga dem",
+        body: "Markeringen står kvar efter uttaget. En order med pågående stämplingar står kvar öppen.",
       },
     ],
     notes: [
@@ -603,6 +603,7 @@ export const GUIDES = [
     steps: [
       {
         title: "Öppna Tidrapport och välj anställd och period",
+        body: "De anställda står i listan bredvid rapporten. Perioden står kvar när du byter person.",
       },
       {
         title: "Kontrollera summeringen",
@@ -647,7 +648,7 @@ export const GUIDES = [
     keywords: ["sjuk", "semester", "vab", "ledig", "frånvaroorsak", "tjänstledig", "flexledig"],
     steps: [
       {
-        title: "Öppna Tidrapport och välj den anställde",
+        title: "Öppna Tidrapport och välj den anställde i listan",
       },
       {
         title: "Tryck Registrera frånvaro",

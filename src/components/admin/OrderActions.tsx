@@ -20,7 +20,6 @@ import type { BudgetMomentOption } from "./BudgetMoments";
 import { ExportGroup, ExportLink } from "./ExportButtons";
 import OrderFields from "./OrderFields";
 import PrintButton from "./PrintButton";
-import AskDialog from "@/components/ui/AskDialog";
 import { useFieldError, useKeptSubmit } from "@/components/ui/useFieldError";
 import UnsavedGuard from "@/components/ui/UnsavedGuard";
 import type { OrderBudgetRow } from "@/lib/orders";
@@ -33,9 +32,8 @@ import type { SearchSelectOption } from "./SearchSelect";
  * öppnas ordern som en kund, och samma val står på sidan: efterkalkyl och
  * underlag med samma knappar som markeringsläget, Ändra och Stäng ordern.
  *
- * Rubriken ligger här och inte på sidan eftersom knapparna i den och knapparna
- * i dokumentkortet delar tillstånd: en uttagen efterkalkyl frågar om ordern
- * ska avslutas, och svaret går samma väg som Stäng ordern.
+ * Att ta ut en efterkalkyl frågar inte längre om ordern ska avslutas
+ * (ändrat 2026-12-04, kundens begäran). Ordern stängs med Stäng ordern.
  */
 export default function OrderActions({
   order,
@@ -75,14 +73,6 @@ export default function OrderActions({
   // inte ett läge på kunden. Självkostnad och marginal kommer aldrig med.
   const [withPrice, setWithPrice] = useState(false);
   const priceParam = withPrice ? "&belopp=1" : "";
-
-  // FRÅGAN OM ATT AVSLUTA ORDERN (ändrat 2026-10-01).
-  //
-  // Var en kryssruta i menyn. En kryssruta kräver att man bestämt sig innan
-  // man tryckt, och den som missade den fick aldrig veta att valet fanns.
-  // Nu ställs frågan när kalkylen är uttagen, vilket också är när man vet
-  // svaret.
-  const [asking, setAsking] = useState(false);
 
   const edit = useRef<HTMLDialogElement>(null);
   // Inte "confirm": det namnet är webbläsarens egen dialogfunktion, och att
@@ -128,27 +118,6 @@ export default function OrderActions({
     if (toggleState.savedAt) closeConfirm.current?.close();
   }, [toggleState.savedAt]);
 
-  /** Frågar om ordern ska avslutas. En redan stängd order frågar inget. */
-  function askToClose() {
-    if (isOpen) setAsking(true);
-  }
-
-  /**
-   * Avslutar ordern.
-   *
-   * Går genom samma åtgärd som knappen i rubriken, och därmed genom samma
-   * mellansteg: står någon instämplad ändras ingenting, utan rutan med de
-   * instämplade öppnas.
-   */
-  function closeOrder() {
-    setAsking(false);
-
-    const data = new FormData();
-    data.set("id", order.id);
-    data.set("status", order.status);
-    submitToggle(data);
-  }
-
   return (
     <>
       <PageHeader
@@ -191,9 +160,8 @@ export default function OrderActions({
             <PrintButton
               href={`${exportBase}&format=kalkyl`}
               label="Skriv ut"
-              onPrint={askToClose}
             />
-            <ExportLink href={`${exportBase}&format=kalkyl`} onPick={askToClose}>
+            <ExportLink href={`${exportBase}&format=kalkyl`}>
               Ladda ner
             </ExportLink>
           </ExportGroup>
@@ -202,7 +170,7 @@ export default function OrderActions({
 
           <ExportGroup label="Underlag">
             <PrintButton href={`${exportBase}&format=pdf${priceParam}`} label="Skriv ut" />
-            <ExportLink href={`${exportBase}&format=pdf${priceParam}`} primary>
+            <ExportLink href={`${exportBase}&format=pdf${priceParam}`}>
               Ladda ner
             </ExportLink>
           </ExportGroup>
@@ -220,19 +188,6 @@ export default function OrderActions({
           </label>
         </div>
       </Card>
-
-      {/* Frågan som ersatte kryssrutan. Ställs först när kalkylen är
-          uttagen, eftersom det är då man vet om jobbet är färdigt. */}
-      <AskDialog
-        open={asking}
-        title={`Avsluta order ${order.orderNumber}?`}
-        confirmLabel="Ja, avsluta ordern"
-        onConfirm={closeOrder}
-        onClose={() => setAsking(false)}
-      >
-        Ordern döljs på stämplingsskärmen. Den registrerade tiden finns kvar,
-        och ordern går att öppna igen.
-      </AskDialog>
 
       {/* Ändra uppgifter */}
       <dialog

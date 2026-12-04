@@ -148,7 +148,7 @@ describe("sökningen i orderlistan", () => {
   }
 
   it("hittar del av ordernumret", async () => {
-    expect(await search("700")).toEqual(["7001", "7002"]);
+    expect(await search("700")).toEqual(["7002", "7001"]);
   });
 
   it("bryr sig inte om skiftläge", async () => {
@@ -169,6 +169,36 @@ describe("sökningen i orderlistan", () => {
     const rows = await orderRows(forCompany(companyId), { query: "volvo" });
 
     expect(rows.map((row) => row.id)).toEqual([orderC]);
+  });
+});
+
+describe("ordningen i orderlistan", () => {
+  // Öppna först, och högsta numret först inom öppna och stängda (2026-12-04).
+  it("visar det högsta numret först, och stängda efter öppna", async () => {
+    const db = forCompany(companyId);
+    expect((await orderRows(db)).map((row) => row.orderNumber)).toEqual([
+      "7002",
+      "7001",
+      "AB-8100",
+    ]);
+
+    // Ordrarna delas av hela filen, så stängningen tas tillbaka efteråt.
+    await unsafeGlobalPrisma.order.update({
+      where: { id: orderB },
+      data: { status: "CLOSED" },
+    });
+    try {
+      expect((await orderRows(db)).map((row) => row.orderNumber)).toEqual([
+        "7001",
+        "AB-8100",
+        "7002",
+      ]);
+    } finally {
+      await unsafeGlobalPrisma.order.update({
+        where: { id: orderB },
+        data: { status: "OPEN" },
+      });
+    }
   });
 });
 

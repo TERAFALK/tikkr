@@ -177,7 +177,8 @@ den som inte HAR ett nummer såg ingen väg alls, och knappsatsen är första vy
 begäran). Kunder som stämplar på en dator slår in numret med
 siffertangenterna eller sifferblocket. Backspace tar bort, och Enter gör det
 den stora knappen gör. Inget annat: inga modifierare, ingen nedhållen siffra,
-och ingen annan vy tar emot tangenter. Tangenterna avgörs i
+och bara knappsatserna tar emot tangenter: ordernumret och, sedan 2026-12-04
+på kundens begäran, koden till flexsaldot, där Enter också stänger saldot. Tangenterna avgörs i
 `src/lib/kiosk-keys.ts`, och `tests/kiosk-keys.test.ts` fäller det.
 Stämplingsskärmarna vi säljer har inget tangentbord och märker ingenting:
 inget fält får fokus, så Androids tangentbord fälls aldrig upp.
@@ -216,6 +217,13 @@ tidrapport med löneunderlaget, och annars till personens stämplingar
 **Stämplingar går att filtrera på order, och Ordrar på status** (beslutat
 2026-10-30, produktägarens val). Ordersidan länkar till orderns stämplingar, där
 de går att rätta.
+
+**Tidrapporten har personerna i en lista bredvid** (beslutat 2026-12-04,
+produktägarens val). Den anställda valdes i en rullista bland periodens fält,
+och den som gick igenom personalen fick leta upp varje namn på nytt. Nu står
+alla i en kolumn till vänster, med sökfält över tolv anställda, och ett tryck
+byter rapporten med perioden kvar (`EmployeeList`). På telefon fälls listan
+ut från en rad med den valda.
 
 **Tidrapportens utskrifter står i två grupper** (beslutat 2026-10-30,
 UX-granskningen): den valda personen och hela personalen. Sidan visar en person,
@@ -270,6 +278,12 @@ stämplingarna i Rapporter. Menyn är borttagen, också på kundsidan och under
 Granskning, där ett snabbjobb nu rättas på orderns sida. Att markera flera och
 ta ut eller avsluta dem i ett svep fungerar som förut, och valet Visa belopp
 och rabatt finns bara på en enskild order, som förut.
+
+**Ordrarna står med det högsta numret först**, öppna före stängda (ändrat
+2026-12-04, kundens begäran; var lägsta först), som på stämplingsskärmen.
+Numret är text, så ordningen räknas i koden (`order-number.ts`), och
+`orderRows` hämtar först bara nummer och status för hela urvalet, sorterar
+och tar ut sidan.
 
 **Ordrar och Anställda går att söka i, som Kunder** (beslutat 2026-10-30).
 Sökningen är ett vanligt formulär som hamnar i adressen som `q`
@@ -1472,11 +1486,13 @@ dokument hela poängen, och då gäller en sida per order som förut.
 bara i menyn på en enskild order, vilket betydde tjugo besök i tjugo menyer
 för en vecka av färdiga jobb.
 
-**Att ta ut en efterkalkyl frågar om ordern ska avslutas**, med en kryssruta i
-samma meny. En efterkalkyl tas ut när jobbet är klart, och då är nästa
-handling nästan alltid att stänga ordern. Frågan går genom samma åtgärd som
-knappen längre ner i menyn och därmed genom samma mellansteg: står någon
-instämplad ändras ingenting förrän administratören sett vilka.
+**Avsluta ordrar är en egen knapp i markeringsläget** (ändrat 2026-12-04,
+kundens begäran). Att ta ut en efterkalkyl frågade om ordern skulle avslutas,
+först med en kryssruta och sedan med en fråga. Nu står markeringen kvar efter
+uttaget, och Avsluta ordrar stänger de markerade, efter en bekräftelse. På
+orderns egen sida stängs den med Stäng ordern, genom samma mellansteg som
+förut: står någon instämplad ändras ingenting förrän administratören sett
+vilka. Efterkalkylens och underlagets knappar har samma färg.
 
 **Tidrapport föregående vecka: en person per sida.** Knappen hette Förra veckan
 per anställd till 2026-10-30. Utskriften delas ut till var och en, och flöt personerna ihop gick den inte att dela ut utan att någon fick
@@ -1548,12 +1564,6 @@ ett bord och läses av fler än den som tog ut den, och **en anställd ska aldri
 se sin egen timpeng** — eller kunna räkna ut den ur en maskinkostnad bredvid.
 Uppdelningen finns kvar i databasen och i panelen, för den som ska försvara ett
 pris.
-
-**Att ta ut en efterkalkyl ställer en fråga, inte en kryssruta** (ändrat
-2026-10-01). När kalkylen är uttagen frågar systemet om ordern ska avslutas.
-Det gäller en enskild order och flera markerade lika. En kryssruta kräver att
-man bestämt sig innan man tryckt, och den som missade den fick aldrig veta att
-valet fanns.
 
 Flera ordrar avslutas i ett svep, men ordrar med PÅGÅENDE stämplingar hoppas
 över och svaret säger hur många. Den enskilda ordern har ett mellansteg som
@@ -2065,12 +2075,12 @@ akut rättelse. Taggen `v1.0.0`, satt 2026-10-31 men aldrig driftsatt, flyttades
 till den versionen. Ett engångsfall: nästa version går `dev` till `prod` som
 vanligt, och integrationerna följer då med.
 
-- **CI** (`.github/workflows/ci.yml`) kör typkontroll, alla tester mot en egen
-  Postgres, ett bygge av Docker-imagen och en kontroll av compose-filerna på
-  varje PR och push till `dev` och `prod`. Den driftsätter ingenting.
-  **Imagen byggs och skannas bara mot `prod`** (ändrat 2026-11-27,
-  produktägarens val): en PR mot `dev` kör typkontroll och tester, och den
-  fulla kontrollen körs före taggen. `release.sh` vägrar en tagg vars commit
+- **CI** (`.github/workflows/ci.yml`) kör typkontroll och alla tester mot en
+  egen Postgres på varje PR och push till `dev` och `prod`. Den driftsätter
+  ingenting. **Imagen byggs och skannas bara mot `prod`** (ändrat 2026-11-27,
+  produktägarens val), i `image.yml` sedan 2026-12-01, med starttest, trivy
+  och kontroll av compose-filerna: en PR mot `dev` kör typkontroll och tester,
+  och den fulla kontrollen körs före taggen. `release.sh` vägrar en tagg vars commit
   inte har grön CI.
 - **Säkerhetskontrollerna** (`.github/workflows/security.yml`, infört
   2026-10-18) körs på samma händelser och dessutom varje måndag:
@@ -2089,11 +2099,21 @@ vanligt, och integrationerna följer då med.
   SSH-nycklar hos GitHub.
 - **Imagen bär versionen** (`tikkr-app:v1.2.0`), som visas i `/api/health`.
   Den förra ligger kvar, så att backa koden är att starta den igen.
+- **Produktionen bygger inte, den hämtar** (beslutat 2026-12-01, användarens
+  val). En tagg `v*` på `prod` får `image.yml` att bygga, prova, skanna och
+  publicera `ghcr.io/terafalk/tikkr-app` och `-migrate` under taggens namn,
+  och `release.sh` hämtar dem när serverns `.env` har `IMAGE_REPO`. Skälet:
+  bygget av v1.2.2 tog slut på minnet på produktionsservern, som slutade svara
+  i flera minuter mitt i releasen. `docker-compose.prod.yml` stänger av bygget,
+  och servern fick 4 GB swap. Labbet bygger som förut, eftersom det kör grenar.
+  `IMAGE_REPO` står i `.env` och inte i `ops/app.conf`, eftersom compose bara
+  läser `.env` (`docs/drift.md` punkt 12).
 - **Databasen backas inte med koden.** Migrationer lägger till och tar inte
   bort, så att den förra versionen fungerar mot den nya databasen.
 
-Rutinen står i `docs/release.md`, servern i `docs/drift.md` punkt 8. Bygget
-sker på servern; appen startar om som en enda container, vilket är ett avbrott
+Rutinen står i `docs/release.md`, servern i `docs/drift.md` punkt 8 och 12.
+Imagen byggs i CI och hämtas av servern (2026-12-01; till dess byggdes den på
+servern); appen startar om som en enda container, vilket är ett avbrott
 på några sekunder som skärmarnas offline-kö täcker.
 
 **Nyheterna följer med koden** (beslutat 2026-10-10, issue #6). Under

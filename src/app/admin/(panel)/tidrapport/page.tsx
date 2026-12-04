@@ -1,8 +1,10 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { requireAdmin } from "@/lib/admin-session";
 import { requireModule } from "@/lib/company-modules";
 import { unsafeGlobalPrisma } from "@/lib/db";
 import FilterForm from "@/components/admin/FilterForm";
+import EmployeeList from "@/components/admin/EmployeeList";
 import TimesheetView from "@/components/admin/TimesheetView";
 import WeekStepper from "@/components/admin/WeekStepper";
 import PrintButton from "@/components/admin/PrintButton";
@@ -19,7 +21,6 @@ import {
   Field,
   Input,
   PageHeader,
-  Select,
   Stat,
 } from "@/components/ui";
 import { buildPayrollPeriod, currentFlexMinutes } from "@/lib/payroll";
@@ -127,18 +128,10 @@ export default async function TimesheetPage({
   const filters = (
     <Card className="mb-6">
       <CardHeader title="Period" />
-      <FilterForm className="grid gap-4 p-5 sm:grid-cols-2 lg:grid-cols-4">
-        <Field label="Anställd">
-          <Select name="anstalld" defaultValue={employeeId}>
-            {employees.map((employee) => (
-              <option key={employee.id} value={employee.id}>
-                {employee.name}
-                {employee.employeeNumber ? ` (${employee.employeeNumber})` : ""}
-                {employee.active ? "" : " (avaktiverad)"}
-              </option>
-            ))}
-          </Select>
-        </Field>
+      <FilterForm className="grid gap-4 p-5 sm:grid-cols-3">
+        {/* Personen följer med när perioden ändras. Den väljs i listan
+            bredvid, se EmployeeList. */}
+        <input type="hidden" name="anstalld" value={employeeId} />
 
         <Field label="Från">
           <Input
@@ -165,6 +158,21 @@ export default async function TimesheetPage({
     </Card>
   );
 
+  // Listan och rapporten bredvid varandra. Se EmployeeList.
+  const withList = (content: ReactNode) => (
+    <div className="lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:items-start lg:gap-6">
+      <div className="mb-6 lg:mb-0">
+        <EmployeeList
+          employees={employees}
+          selectedId={employeeId}
+          from={toDateInput(from, timeZone)}
+          to={toDateInput(to, timeZone)}
+        />
+      </div>
+      <div className="min-w-0">{content}</div>
+    </div>
+  );
+
   if (employees.length === 0) {
     return (
       <>
@@ -183,8 +191,12 @@ export default async function TimesheetPage({
     return (
       <>
         <PageHeader title="Tidrapport" help="tidrapport" />
-        {filters}
-        <EmptyState title="Välj en anställd" />
+        {withList(
+          <>
+            {filters}
+            <EmptyState title="Välj en anställd" />
+          </>
+        )}
       </>
     );
   }
@@ -282,181 +294,185 @@ export default async function TimesheetPage({
         )} – ${formatDate(to, timeZone)}`}
         />
 
-      {!period.schedule && (
-        <div className="mb-4">
-          <Alert tone="warning">
-            {period.employee.name} har inget arbetstidsschema.{" "}
-            <Link
-              href="/admin/installningar/arbetstider"
-              className="font-medium underline"
-            >
-              Lägg upp ett schema
-            </Link>
-            .
-          </Alert>
-        </div>
-      )}
-
-      {filters}
-
-      {/* VEMS PAPPER DET ÄR STÅR VID KNAPPARNA. Sidan visar en person, men tre av
-          utskrifterna gäller hela personalen, också när en person är vald. De
-          stod på en rad utan skillnad, och det var lätt att skriva ut allas
-          frånvaro när man ville ha ett papper. Skriv ut går direkt till
-          skrivaren, se PrintButton.
-
-          Frågan är inte vilken knapp utan vilket dokument, som i Ordrar. */}
-      <Card className="mb-6 p-5">
-        <div className="flex flex-wrap items-end gap-x-4 gap-y-4">
-          <ExportGroup label={`${period.employee.name}, vald period`}>
-            <PrintButton href={exportHref} />
-            <ExportLink href={exportHref}>Ladda ner</ExportLink>
-          </ExportGroup>
-
-          <ExportGroup label="Hela personalen">
-            <PrintButton href={lastWeekHref} label="Tidrapport föregående vecka" />
-            <PrintButton
-              href={lastMonthHref}
-              label="Löneunderlag föregående månad"
-            />
-            <PrintButton
-              href={selectedPeriodHref}
-              label="Löneunderlag vald period"
-              disabled={to < from}
-            />
-          </ExportGroup>
-        </div>
-      </Card>
-
-      <div
-        className={`mb-6 grid gap-4 ${
-          atf ? "sm:grid-cols-2 lg:grid-cols-4" : "sm:grid-cols-3"
-        }`}
-      >
-        <Stat
-          label="Planerad tid"
-          value={formatDuration(period.totals.planned)}
-          hint="timmar"
-        />
-        <Stat
-          label="Arbetad tid"
-          value={formatDuration(period.totals.worked)}
-          hint="timmar"
-        />
-        {/* FLEXEN GÖMS FÖR EN TIMANSTÄLLD. Hen mäts inte mot något schema,
-            så det finns ingen planerad tid att ligga över eller under. En ruta
-            med 0:00 hade sett ut som ett saldo i jämvikt, vilket är något helt
-            annat än att saldot inte finns. */}
-        {!period.employee.hourly && (
-          <Stat
-            label="Flextid, perioden"
-            value={formatSignedDuration(period.totals.flex)}
-            tone={period.totals.flex >= 0 ? "active" : "warning"}
-            hint={`saldo ${formatSignedDuration(period.flex.closing)}`}
-            action={
-              // SALDOT RÄTTAS DÄR DET STÅR. Skriv vad det ska vara; servern
-              // räknar ut skillnaden mot det framräknade och flyttar det
-              // ingående saldot. Se adjustFlexBalance.
-              <ActionDialog<BalanceState>
-                trigger="Justera flexsaldo"
-                triggerTone="ghost"
-                title={`Flexsaldo för ${period.employee.name}`}
-                description={
-                  flexToday === null
-                    ? undefined
-                    : `Saldot är ${formatSignedDuration(flexToday)} idag.`
-                }
-                action={adjustFlexBalance}
-                initial={{}}
-                submitLabel="Spara"
+      {withList(
+        <>
+        {!period.schedule && (
+          <div className="mb-4">
+            <Alert tone="warning">
+              {period.employee.name} har inget arbetstidsschema.{" "}
+              <Link
+                href="/admin/installningar/arbetstider"
+                className="font-medium underline"
               >
-                <input type="hidden" name="employeeId" value={employeeId} />
-                <Field label="Nytt saldo" hint="Timmar, t.ex. 2,25 eller −0,75">
-                  <Input
-                    name="flex"
-                    inputMode="decimal"
-                    autoComplete="off"
-                    placeholder="0"
-                  />
-                </Field>
-              </ActionDialog>
-            }
-          />
+                Lägg upp ett schema
+              </Link>
+              .
+            </Alert>
+          </div>
         )}
-        {atf && (
+
+        {filters}
+
+        {/* VEMS PAPPER DET ÄR STÅR VID KNAPPARNA. Sidan visar en person, men tre av
+            utskrifterna gäller hela personalen, också när en person är vald. De
+            stod på en rad utan skillnad, och det var lätt att skriva ut allas
+            frånvaro när man ville ha ett papper. Skriv ut går direkt till
+            skrivaren, se PrintButton.
+
+            Frågan är inte vilken knapp utan vilket dokument, som i Ordrar. */}
+        <Card className="mb-6 p-5">
+          <div className="flex flex-wrap items-end gap-x-4 gap-y-4">
+            <ExportGroup label={`${period.employee.name}, vald period`}>
+              <PrintButton href={exportHref} />
+              <ExportLink href={exportHref}>Ladda ner</ExportLink>
+            </ExportGroup>
+
+            <ExportGroup label="Hela personalen">
+              <PrintButton href={lastWeekHref} label="Tidrapport föregående vecka" />
+              <PrintButton
+                href={lastMonthHref}
+                label="Löneunderlag föregående månad"
+              />
+              <PrintButton
+                href={selectedPeriodHref}
+                label="Löneunderlag vald period"
+                disabled={to < from}
+              />
+            </ExportGroup>
+          </div>
+        </Card>
+
+        <div
+          className={`mb-6 grid gap-4 ${
+            atf ? "sm:grid-cols-2 lg:grid-cols-4" : "sm:grid-cols-3"
+          }`}
+        >
           <Stat
-            label="Intjänad ATF"
-            value={formatDuration(atf.earnedMinutes)}
-            hint={`underlag ${formatDuration(atf.basisMinutes)}`}
+            label="Planerad tid"
+            value={formatDuration(period.totals.planned)}
+            hint="timmar"
           />
-        )}
-      </div>
-
-      <div className="mb-6 grid gap-4 sm:grid-cols-3">
-        <Stat
-          label="Produktiv tid"
-          value={formatDuration(period.totals.productive)}
-        />
-        <Stat
-          label="Improduktiv tid"
-          value={formatDuration(period.totals.indirect)}
-        />
-        <Stat
-          label="Frånvaro"
-          value={formatDuration(period.totals.absence)}
-        />
-      </div>
-
-      <div className="mb-6">
-        <TimesheetView
-          days={days}
-          employeeId={employeeId}
-          employeeName={period.employee.name}
-          reasons={reasons}
-          absenceAction={saveAbsence}
-          deleteAbsenceAction={deleteAbsence}
-        />
-      </div>
-
-      <div className="grid gap-4 lg:grid-cols-2">
-        {period.indirectByMoment.length > 0 && (
-          <Card>
-            <CardHeader title="Improduktiv tid" />
-            <ul className="divide-y divide-neutral-100">
-              {period.indirectByMoment.map((row) => (
-                <li
-                  key={row.name}
-                  className="flex items-baseline justify-between gap-3 px-5 py-2.5 text-[13px]"
+          <Stat
+            label="Arbetad tid"
+            value={formatDuration(period.totals.worked)}
+            hint="timmar"
+          />
+          {/* FLEXEN GÖMS FÖR EN TIMANSTÄLLD. Hen mäts inte mot något schema,
+              så det finns ingen planerad tid att ligga över eller under. En ruta
+              med 0:00 hade sett ut som ett saldo i jämvikt, vilket är något helt
+              annat än att saldot inte finns. */}
+          {!period.employee.hourly && (
+            <Stat
+              label="Flextid, perioden"
+              value={formatSignedDuration(period.totals.flex)}
+              tone={period.totals.flex >= 0 ? "active" : "warning"}
+              hint={`saldo ${formatSignedDuration(period.flex.closing)}`}
+              action={
+                // SALDOT RÄTTAS DÄR DET STÅR. Skriv vad det ska vara; servern
+                // räknar ut skillnaden mot det framräknade och flyttar det
+                // ingående saldot. Se adjustFlexBalance.
+                <ActionDialog<BalanceState>
+                  trigger="Justera flexsaldo"
+                  triggerTone="secondary"
+                  title={`Flexsaldo för ${period.employee.name}`}
+                  description={
+                    flexToday === null
+                      ? undefined
+                      : `Saldot är ${formatSignedDuration(flexToday)} idag.`
+                  }
+                  action={adjustFlexBalance}
+                  initial={{}}
+                  submitLabel="Spara"
                 >
-                  <span className="text-neutral-700">{row.name}</span>
-                  <span className="tabular-nums font-medium text-neutral-900">
-                    {formatDuration(row.minutes)}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </Card>
-        )}
+                  <input type="hidden" name="employeeId" value={employeeId} />
+                  <Field label="Nytt saldo" hint="Timmar, t.ex. 2,25 eller −0,75">
+                    <Input
+                      name="flex"
+                      inputMode="decimal"
+                      autoComplete="off"
+                      placeholder="0"
+                    />
+                  </Field>
+                </ActionDialog>
+              }
+            />
+          )}
+          {atf && (
+            <Stat
+              label="Intjänad ATF"
+              value={formatDuration(atf.earnedMinutes)}
+              hint={`underlag ${formatDuration(atf.basisMinutes)}`}
+            />
+          )}
+        </div>
 
-        {period.absenceByReason.length > 0 && (
-          <Card>
-            <CardHeader title="Frånvaro" />
-            <ul className="divide-y divide-neutral-100">
-              {period.absenceByReason.map((row) => (
-                <li
-                  key={row.reason}
-                  className="flex items-baseline justify-between gap-3 px-5 py-2.5 text-[13px]"
-                >
-                  <span className="text-neutral-700">{row.reason}</span>
-                  <span className="tabular-nums font-medium text-neutral-900">
-                    {formatDuration(row.minutes)}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </Card>
-        )}
-      </div>
+        <div className="mb-6 grid gap-4 sm:grid-cols-3">
+          <Stat
+            label="Produktiv tid"
+            value={formatDuration(period.totals.productive)}
+          />
+          <Stat
+            label="Improduktiv tid"
+            value={formatDuration(period.totals.indirect)}
+          />
+          <Stat
+            label="Frånvaro"
+            value={formatDuration(period.totals.absence)}
+          />
+        </div>
+
+        <div className="mb-6">
+          <TimesheetView
+            days={days}
+            employeeId={employeeId}
+            employeeName={period.employee.name}
+            reasons={reasons}
+            absenceAction={saveAbsence}
+            deleteAbsenceAction={deleteAbsence}
+          />
+        </div>
+
+        <div className="grid gap-4 lg:grid-cols-2">
+          {period.indirectByMoment.length > 0 && (
+            <Card>
+              <CardHeader title="Improduktiv tid" />
+              <ul className="divide-y divide-neutral-100">
+                {period.indirectByMoment.map((row) => (
+                  <li
+                    key={row.name}
+                    className="flex items-baseline justify-between gap-3 px-5 py-2.5 text-[13px]"
+                  >
+                    <span className="text-neutral-700">{row.name}</span>
+                    <span className="tabular-nums font-medium text-neutral-900">
+                      {formatDuration(row.minutes)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          )}
+
+          {period.absenceByReason.length > 0 && (
+            <Card>
+              <CardHeader title="Frånvaro" />
+              <ul className="divide-y divide-neutral-100">
+                {period.absenceByReason.map((row) => (
+                  <li
+                    key={row.reason}
+                    className="flex items-baseline justify-between gap-3 px-5 py-2.5 text-[13px]"
+                  >
+                    <span className="text-neutral-700">{row.reason}</span>
+                    <span className="tabular-nums font-medium text-neutral-900">
+                      {formatDuration(row.minutes)}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </Card>
+          )}
+        </div>
+        </>
+      )}
     </>
   );
 }

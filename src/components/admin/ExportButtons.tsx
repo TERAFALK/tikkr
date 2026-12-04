@@ -33,32 +33,21 @@ export function ExportGroup({
 export function ExportLink({
   href,
   disabled = false,
-  primary = false,
-  onPick,
   children,
 }: {
   href: string;
   disabled?: boolean;
-  primary?: boolean;
-  /** Körs när filen begärts. Används för frågan om att avsluta ordrarna. */
-  onPick?: () => void;
   children: ReactNode;
 }) {
   const tone = disabled
     ? "cursor-not-allowed text-neutral-500 ring-1 ring-inset ring-neutral-200"
-    : primary
-      ? "bg-blue-600 text-white hover:bg-blue-700"
-      : "bg-white text-neutral-700 ring-1 ring-inset ring-neutral-200 hover:bg-neutral-50";
+    : "bg-white text-neutral-700 ring-1 ring-inset ring-neutral-200 hover:bg-neutral-50";
 
   return (
     <a
       href={disabled ? undefined : href}
       onClick={(event) => {
-        if (disabled) {
-          event.preventDefault();
-          return;
-        }
-        onPick?.();
+        if (disabled) event.preventDefault();
       }}
       aria-disabled={disabled}
       className={`inline-flex items-center rounded-md px-3 py-1.5 text-[13px] font-medium transition-colors ${tone}`}

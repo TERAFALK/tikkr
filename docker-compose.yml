@@ -50,7 +50,7 @@ services:
   # förblir liten.
   migrate:
     # Imagen får versionen i namnet, se app nedan.
-    image: tikkr-migrate:${TIKKR_VERSION:-dev}
+    image: ${IMAGE_REPO:-tikkr}-migrate:${TIKKR_VERSION:-dev}
     build:
       context: .
       dockerfile: Dockerfile
@@ -72,7 +72,14 @@ services:
     # Varje version blir då en egen image, och den förra ligger kvar på
     # servern: att backa är att starta den igen, inte att bygga om den.
     # Utan variabeln heter imagen tikkr-app:dev, som förut.
-    image: tikkr-app:${TIKKR_VERSION:-dev}
+    #
+    # IMAGE_REPO I .env: hämta i stället för att bygga (2026-12-01).
+    # Produktionen sätter IMAGE_REPO=ghcr.io/terafalk/tikkr och hämtar
+    # imagerna som .github/workflows/image.yml publicerat. Labbet låter den
+    # vara tom och bygger själv, som förut. Variabeln ligger i .env och inte i
+    # ops/app.conf, eftersom compose läser .env men aldrig app.conf: ett
+    # "docker compose up -d" för hand ska välja samma image som release.sh.
+    image: ${IMAGE_REPO:-tikkr}-app:${TIKKR_VERSION:-dev}
     build:
       context: .
       dockerfile: Dockerfile
