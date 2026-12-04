@@ -359,7 +359,7 @@ export default async function TimesheetPage({
               // ingående saldot. Se adjustFlexBalance.
               <ActionDialog<BalanceState>
                 trigger="Justera flexsaldo"
-                triggerTone="ghost"
+                triggerTone="secondary"
                 title={`Flexsaldo för ${period.employee.name}`}
                 description={
                   flexToday === null

@@ -1,6 +1,7 @@
 import type { CompanyDb } from "./tenant";
 import { minutesBetween } from "./format";
 import { budgetTotal } from "./order-budget";
+import { byOrderNumberDesc } from "./order-number";
 
 /**
  * ORDERLISTAN SOM TABELLEN VISAR.
@@ -131,17 +132,39 @@ export function orderCount(
  * och den som bara minns kunden likaså. Tom sökning ger alla.
  *
  * `skip` och `take` hämtar en sida. Varje rad drar med sig orderns alla
- * stämplingar, så att bläddra i databasen är det som håller listan snabb.
+ * stämplingar, så att bara sidans ordrar hämtas med dem.
+ *
+ * ÖPPNA FÖRST, OCH HÖGSTA NUMRET FÖRST inom öppna och stängda (ändrat
+ * 2026-12-04, kundens begäran; var lägsta först). Numret är text, så
+ * ordningen räknas i koden, se order-number.ts. Därför hämtas först bara id,
+ * nummer och status för hela urvalet, som sorteras och delas upp i sidor, och
+ * sedan resten för sidans ordrar.
  */
 export async function orderRows(
   db: CompanyDb,
   options: OrderSelection & { skip?: number; take?: number } = {}
 ): Promise<OrderRow[]> {
-  const orders = await db.order.findMany({
+  const all = await db.order.findMany({
     where: orderFilter(options),
-    orderBy: [{ status: "asc" }, { orderNumber: "asc" }],
-    skip: options.skip,
-    take: options.take,
+    select: { id: true, orderNumber: true, status: true },
+  });
+
+  const start = options.skip ?? 0;
+  const pageIds = all
+    .sort(
+      (a, b) =>
+        Number(a.status !== "OPEN") - Number(b.status !== "OPEN") ||
+        byOrderNumberDesc(a, b)
+    )
+    .slice(start, options.take === undefined ? undefined : start + options.take)
+    .map((order) => order.id);
+
+  if (pageIds.length === 0) return [];
+
+  const position = new Map(pageIds.map((id, index) => [id, index]));
+
+  const fetched = await db.order.findMany({
+    where: { id: { in: pageIds } },
     select: {
       id: true,
       orderNumber: true,
@@ -170,6 +193,10 @@ export async function orderRows(
       },
     },
   });
+
+  const orders = fetched.sort(
+    (a, b) => position.get(a.id)! - position.get(b.id)!
+  );
 
   return orders.map((order) => {
     // Upparbetad tid per moment, så att varje beräkning går att jämföra med

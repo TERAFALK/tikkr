@@ -177,7 +177,8 @@ den som inte HAR ett nummer såg ingen väg alls, och knappsatsen är första vy
 begäran). Kunder som stämplar på en dator slår in numret med
 siffertangenterna eller sifferblocket. Backspace tar bort, och Enter gör det
 den stora knappen gör. Inget annat: inga modifierare, ingen nedhållen siffra,
-och ingen annan vy tar emot tangenter. Tangenterna avgörs i
+och bara knappsatserna tar emot tangenter: ordernumret och, sedan 2026-12-04
+på kundens begäran, koden till flexsaldot, där Enter också stänger saldot. Tangenterna avgörs i
 `src/lib/kiosk-keys.ts`, och `tests/kiosk-keys.test.ts` fäller det.
 Stämplingsskärmarna vi säljer har inget tangentbord och märker ingenting:
 inget fält får fokus, så Androids tangentbord fälls aldrig upp.
@@ -270,6 +271,12 @@ stämplingarna i Rapporter. Menyn är borttagen, också på kundsidan och under
 Granskning, där ett snabbjobb nu rättas på orderns sida. Att markera flera och
 ta ut eller avsluta dem i ett svep fungerar som förut, och valet Visa belopp
 och rabatt finns bara på en enskild order, som förut.
+
+**Ordrarna står med det högsta numret först**, öppna före stängda (ändrat
+2026-12-04, kundens begäran; var lägsta först), som på stämplingsskärmen.
+Numret är text, så ordningen räknas i koden (`order-number.ts`), och
+`orderRows` hämtar först bara nummer och status för hela urvalet, sorterar
+och tar ut sidan.
 
 **Ordrar och Anställda går att söka i, som Kunder** (beslutat 2026-10-30).
 Sökningen är ett vanligt formulär som hamnar i adressen som `q`
@@ -1472,11 +1479,13 @@ dokument hela poängen, och då gäller en sida per order som förut.
 bara i menyn på en enskild order, vilket betydde tjugo besök i tjugo menyer
 för en vecka av färdiga jobb.
 
-**Att ta ut en efterkalkyl frågar om ordern ska avslutas**, med en kryssruta i
-samma meny. En efterkalkyl tas ut när jobbet är klart, och då är nästa
-handling nästan alltid att stänga ordern. Frågan går genom samma åtgärd som
-knappen längre ner i menyn och därmed genom samma mellansteg: står någon
-instämplad ändras ingenting förrän administratören sett vilka.
+**Avsluta ordrar är en egen knapp i markeringsläget** (ändrat 2026-12-04,
+kundens begäran). Att ta ut en efterkalkyl frågade om ordern skulle avslutas,
+först med en kryssruta och sedan med en fråga. Nu står markeringen kvar efter
+uttaget, och Avsluta ordrar stänger de markerade, efter en bekräftelse. På
+orderns egen sida stängs den med Stäng ordern, genom samma mellansteg som
+förut: står någon instämplad ändras ingenting förrän administratören sett
+vilka. Efterkalkylens och underlagets knappar har samma färg.
 
 **Tidrapport föregående vecka: en person per sida.** Knappen hette Förra veckan
 per anställd till 2026-10-30. Utskriften delas ut till var och en, och flöt personerna ihop gick den inte att dela ut utan att någon fick
@@ -1548,12 +1557,6 @@ ett bord och läses av fler än den som tog ut den, och **en anställd ska aldri
 se sin egen timpeng** — eller kunna räkna ut den ur en maskinkostnad bredvid.
 Uppdelningen finns kvar i databasen och i panelen, för den som ska försvara ett
 pris.
-
-**Att ta ut en efterkalkyl ställer en fråga, inte en kryssruta** (ändrat
-2026-10-01). När kalkylen är uttagen frågar systemet om ordern ska avslutas.
-Det gäller en enskild order och flera markerade lika. En kryssruta kräver att
-man bestämt sig innan man tryckt, och den som missade den fick aldrig veta att
-valet fanns.
 
 Flera ordrar avslutas i ett svep, men ordrar med PÅGÅENDE stämplingar hoppas
 över och svaret säger hur många. Den enskilda ordern har ett mellansteg som

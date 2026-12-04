@@ -298,7 +298,7 @@ export interface BulkCloseState {
 /**
  * AVSLUTAR FLERA ORDRAR PÅ EN GÅNG.
  *
- * Frågan ställs efter att en efterkalkyl tagits ut för markerade ordrar. Den
+ * Knappen Avsluta ordrar i markeringsläget (ändrat 2026-12-04). Den
  * som tagit ut kalkylen för veckans färdiga jobb ska inte behöva öppna tio
  * menyer för att stänga dem.
  *
