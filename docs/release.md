@@ -128,10 +128,10 @@ innan det gör något. Därefter, i ordning:
 
 1. **Backup** av databasen. Filnamnet skrivs ut sist — det är
    återställningspunkten.
-2. **Hämtning** av imagen från ghcr.io medan den gamla versionen kör vidare.
-   Servern bygger inte (ändrat 2026-12-01, se [drift.md](drift.md) punkt 12).
-   Finns imagen inte, för att körningen Image inte är klar eller föll, stoppar
-   skriptet och ingenting har ändrats.
+2. **Imagen**, medan den gamla versionen kör vidare. Med `IMAGE_REPO` i `.env`
+   hämtas den från ghcr.io, annars byggs den på servern (se
+   [drift.md](drift.md) punkt 12). Går det inte stoppar skriptet, och
+   ingenting har ändrats.
 3. **Migrationer**, och sedan den nya appen. Avbrottet är några sekunder;
    skärmarna köar trycken och skickar dem efteråt.
 4. **Kontroll** att `/api/health` svarar med den nya versionen.
