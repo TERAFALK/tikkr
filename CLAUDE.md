@@ -218,6 +218,13 @@ tidrapport med löneunderlaget, och annars till personens stämplingar
 2026-10-30, produktägarens val). Ordersidan länkar till orderns stämplingar, där
 de går att rätta.
 
+**Tidrapporten har personerna i en lista bredvid** (beslutat 2026-12-04,
+produktägarens val). Den anställda valdes i en rullista bland periodens fält,
+och den som gick igenom personalen fick leta upp varje namn på nytt. Nu står
+alla i en kolumn till vänster, med sökfält över tolv anställda, och ett tryck
+byter rapporten med perioden kvar (`EmployeeList`). På telefon fälls listan
+ut från en rad med den valda.
+
 **Tidrapportens utskrifter står i två grupper** (beslutat 2026-10-30,
 UX-granskningen): den valda personen och hela personalen. Sidan visar en person,
 men tre av utskrifterna gäller alla, och frånvaro är känsliga uppgifter (§ 4
