@@ -603,6 +603,7 @@ export const GUIDES = [
     steps: [
       {
         title: "Öppna Tidrapport och välj anställd och period",
+        body: "De anställda står i listan bredvid rapporten. Perioden står kvar när du byter person.",
       },
       {
         title: "Kontrollera summeringen",
@@ -647,7 +648,7 @@ export const GUIDES = [
     keywords: ["sjuk", "semester", "vab", "ledig", "frånvaroorsak", "tjänstledig", "flexledig"],
     steps: [
       {
-        title: "Öppna Tidrapport och välj den anställde",
+        title: "Öppna Tidrapport och välj den anställde i listan",
       },
       {
         title: "Tryck Registrera frånvaro",
