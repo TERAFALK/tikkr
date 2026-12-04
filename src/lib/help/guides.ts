@@ -519,8 +519,8 @@ export const GUIDES = [
         title: "Välj Skriv ut eller Ladda ner under Efterkalkyl",
       },
       {
-        title: "Svara på frågan om ordern ska avslutas",
-        body: "Står någon instämplad på ordern visas vem innan något ändras.",
+        title: "Tryck Avsluta ordrar för att stänga dem",
+        body: "Markeringen står kvar efter uttaget. En order med pågående stämplingar står kvar öppen.",
       },
     ],
     notes: [
