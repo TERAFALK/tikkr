@@ -2766,58 +2766,11 @@ function OrderNumberPad({
     else if (typed) onCreate(typed);
   }
 
-  // Lyssnaren läggs en gång och läser det senaste värdet härifrån, så att den
-  // inte tas bort och läggs till igen vid varje siffra.
-  const confirmRef = useRef(confirm);
-  confirmRef.current = confirm;
-
-  /*
-    TANGENTBORDET (tillagt 2026-12-01, kundens begäran). På en dator med
-    tangentbord slås numret in med siffertangenterna, Backspace tar bort och
-    Enter gör det den stora knappen gör. Vilka tangenter som räknas står i
-    `kiosk-keys.ts`.
-
-    Lyssnaren finns bara medan knappsatsen visas. Ingen annan vy på skärmen
-    tar emot tangenter, och knapparna ritas likadant som förut.
-
-    En pekskärm utan tangentbord, som stämplingsskärmarna vi säljer, skickar
-    inga sådana tryck alls. Inget fält får fokus, så Androids tangentbord
-    fälls aldrig upp.
-
-    preventDefault på det som hanteras: annars trycker Enter även på knappen
-    som senast klickades med musen, och den siffran läggs till samtidigt som
-    numret bekräftas.
-
-    Står en ruta öppen, som inställningarna under kugghjulet, eller har ett
-    fält fokus, går trycket dit och inte hit.
-  */
-  useEffect(() => {
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.defaultPrevented) return;
-
-      const key = padKeyOf(event);
-      if (!key) return;
-
-      const target = event.target;
-      if (
-        target instanceof HTMLElement &&
-        (target.isContentEditable ||
-          target.closest("input, textarea, select, dialog"))
-      ) {
-        return;
-      }
-      if (document.querySelector("dialog[open]")) return;
-
-      event.preventDefault();
-
-      if (key.type === "digit") press(key.digit);
-      else if (key.type === "back") setTyped((current) => current.slice(0, -1));
-      else confirmRef.current();
-    }
-
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, []);
+  usePadKeys({
+    digit: press,
+    back: () => setTyped((current) => current.slice(0, -1)),
+    confirm,
+  });
 
   return (
     /* Den högsta vyn i kiosken, och den som gjorde att skärmen måste skrollas:
@@ -3027,6 +2980,66 @@ function OrderNumberPad({
   );
 }
 
+/*
+  TANGENTBORDET (tillagt 2026-12-01, kundens begäran; flexkoden 2026-12-04).
+  På en dator med tangentbord slås numret in med siffertangenterna, Backspace
+  tar bort och Enter gör det den stora knappen gör. Vilka tangenter som räknas
+  står i `kiosk-keys.ts`.
+
+  Bara knappsatserna lyssnar: ordernumret och koden till flexsaldot. Lyssnaren
+  finns bara medan knappsatsen visas, och knapparna ritas likadant som förut.
+
+  En pekskärm utan tangentbord, som stämplingsskärmarna vi säljer, skickar
+  inga sådana tryck alls. Inget fält får fokus, så Androids tangentbord fälls
+  aldrig upp.
+
+  preventDefault på det som hanteras: annars trycker Enter även på knappen som
+  senast klickades med musen, och den siffran läggs till samtidigt som numret
+  bekräftas.
+
+  Står en ruta öppen, som inställningarna under kugghjulet, eller har ett fält
+  fokus, går trycket dit och inte hit.
+
+  Lyssnaren läggs en gång och läser de senaste funktionerna ur en ref, så att
+  den inte tas bort och läggs till igen vid varje siffra.
+*/
+function usePadKeys(handlers: {
+  digit: (digit: string) => void;
+  back: () => void;
+  confirm: () => void;
+}) {
+  const ref = useRef(handlers);
+  ref.current = handlers;
+
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.defaultPrevented) return;
+
+      const key = padKeyOf(event);
+      if (!key) return;
+
+      const target = event.target;
+      if (
+        target instanceof HTMLElement &&
+        (target.isContentEditable ||
+          target.closest("input, textarea, select, dialog"))
+      ) {
+        return;
+      }
+      if (document.querySelector("dialog[open]")) return;
+
+      event.preventDefault();
+
+      if (key.type === "digit") ref.current.digit(key.digit);
+      else if (key.type === "back") ref.current.back();
+      else ref.current.confirm();
+    }
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+}
+
 /**
  * MITT FLEXSALDO.
  *
@@ -3051,6 +3064,27 @@ function FlexPad({
   const [minutes, setMinutes] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+
+  function pressCode(digit: string) {
+    setTyped((current) =>
+      current.length >= MAX_CODE_DIGITS ? current : current + digit
+    );
+  }
+
+  // Siffertangenterna gäller bara medan koden skrivs. När saldot visas gör
+  // Enter samma sak som Klart.
+  usePadKeys({
+    digit: (digit) => {
+      if (minutes === null) pressCode(digit);
+    },
+    back: () => {
+      if (minutes === null) setTyped((current) => current.slice(0, -1));
+    },
+    confirm: () => {
+      if (minutes === null) void submit();
+      else onDone();
+    },
+  });
 
   // Saldot försvinner av sig själv. Samma skäl som kvittensen efter en
   // stämpling: nästa person vid skärmen ska inte se föregående persons tal.

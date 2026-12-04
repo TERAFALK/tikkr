@@ -36,6 +36,10 @@ import { formatDuration } from "@/lib/format";
  * färdiga jobb. Utskriften tar alla markerade i ett svep, och nedladdningen
  * ger en fil per order.
  *
+ * AVSLUTA ORDRAR ÄR EN EGEN KNAPP (ändrat 2026-12-04, kundens begäran). Att
+ * ta ut en efterkalkyl frågade om de markerade ordrarna skulle avslutas. Nu
+ * står markeringen kvar efter uttaget, och Avsluta ordrar stänger dem.
+ *
  * ORDERNUMRET ÖPPNAR ORDERN (ändrat 2026-10-30). Det öppnade en meny, nu en
  * egen sida som en kund har. Se ordrar/[orderId]/page.tsx.
  */
@@ -89,9 +93,7 @@ export default function OrdersTable({
   const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
 
-  // Frågan om att avsluta de markerade ordrarna, som ställs när en
-  // efterkalkyl tagits ut. Samma fråga som för en enskild order, se
-  // OrderActions.
+  // Frågan innan de markerade ordrarna avslutas.
   const [asking, setAsking] = useState(false);
 
   // Reserven gör ingenting och används aldrig: knappen som leder hit finns
@@ -111,6 +113,7 @@ export default function OrdersTable({
     for (const id of selected) data.append("order", id);
 
     setAsking(false);
+    setSelected(new Set());
     submitClose(data);
   }
 
@@ -184,12 +187,10 @@ export default function OrdersTable({
                   href={exportUrl("kalkyl")}
                   label="Skriv ut"
                   disabled={count === 0}
-                  onPrint={askToClose}
                 />
                 <ExportLink
                   href={exportUrl("kalkyl")}
                   disabled={count === 0}
-                  onPick={askToClose}
                 >
                   Ladda ner
                 </ExportLink>
@@ -209,11 +210,21 @@ export default function OrdersTable({
                 <ExportLink
                   href={exportUrl("pdf")}
                   disabled={count === 0}
-                  primary
                 >
                   Ladda ner
                 </ExportLink>
               </ExportGroup>
+
+              {closeAction && (
+                <Button
+                  type="button"
+                  tone="secondary"
+                  disabled={count === 0}
+                  onClick={askToClose}
+                >
+                  Avsluta ordrar
+                </Button>
+              )}
               <Button type="button" tone="ghost" onClick={stopSelecting}>
                 Avbryt
               </Button>
