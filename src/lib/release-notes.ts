@@ -46,6 +46,21 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: "v1.3.0",
+    date: "2026-12-04",
+    title: "Ordrar och tidrapport",
+    added: [
+      "Avsluta ordrar i markeringsläget under Ordrar stänger de markerade ordrarna. Markeringen står kvar efter en utskrift eller nedladdning.",
+      { text: "Tidrapport har de anställda i en lista bredvid rapporten. Tryck på ett namn för att byta person. Perioden står kvar.", module: "PAYROLL" },
+    ],
+    improved: [
+      "Ordrarna står med det högsta numret först, öppna före stängda.",
+      { text: "Koden till flexsaldot på stämplingsskärmen går att slå in med tangentbordet, som ordernumret.", module: "PAYROLL" },
+      "Knapparna för efterkalkyl och underlag har samma färg.",
+      { text: "Justera flexsaldo ser ut som en knapp.", module: "PAYROLL" },
+    ],
+  },
+  {
     version: "v1.2.2",
     date: "2026-12-01",
     title: "Stämplingsskärmen",
